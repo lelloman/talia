@@ -153,3 +153,14 @@ scrape/host checks are live, and compare shadow observations before enabling
 delivery. Record sent incident/recovery evidence during the stopped-container
 drill in [Peppino's rollout procedure](../../../homelab/peppino/README.md#monitoring-rollout-peppino-53).
 No agent deployment or live delivery is claimed by these source changes.
+
+## Track embedding sync (2026-11-09)
+
+`TrackEmbeddingSyncFailed` (warning) fires when Pezzottify's
+`track_embedding_sync` job recorded a `failed`, `panic` or `timeout` execution in
+the last 26 hours. The job now fails a run that hit errors and stored no
+embeddings; inputs Simple-AI rejects (files over the runner size limit) do not
+count. It had silently stored nothing for weeks because the runners' MusicFM
+environment was missing. Pezzottify starts every job's execution series at zero
+on registration, so the first failure after a restart is a visible increase.
+Publishing it adds one condition and one input guard.

@@ -530,5 +530,19 @@
       "summary": "Peppino readiness is failing",
       "description": "Hourly host probe: /ready failed. Check Peppino logs, storage and LelloAuth discovery/JWKS reachability. This is not proof that LelloAuth alone failed; /health may remain healthy. Run the host health probe again after recovery."
     }
+  },
+  {
+    "name": "TrackEmbeddingSyncFailed",
+    "query": "increase(pezzottify_background_job_executions_total{job_id=\"track_embedding_sync\",status=~\"failed|panic|timeout\"}[26h]) > 0",
+    "forMs": 0,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "jobs",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Pezzottify track embedding sync failing",
+      "description": "Track embedding sync failed {{ $value }} time(s) in the last 26h (errors and no embeddings stored). Check the Simple-AI audio runners (scripts/setup-audio.sh) and the job audit log."
+    }
   }
 ]
