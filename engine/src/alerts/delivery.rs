@@ -352,6 +352,21 @@ impl Store {
                             continue;
                         }
                         for device in s.destination_targets(&d)? {
+                            // Recovery only answers a firing notice this target may have seen.
+                            // An incident that resolved before its first notice (startup gaps,
+                            // delayed actions, silences) stays silent on recovery too.
+                            if !a.active
+                                && !s.alert_deliveries()?.iter().any(|j| {
+                                    j.active
+                                        && j.key == a.key
+                                        && j.occurrence == a.occurrence
+                                        && j.destination == d.id
+                                        && j.device == device
+                                        && j.attempts > 0
+                                })
+                            {
+                                continue;
+                            }
                             let id = digest_id(
                                 &json!([
                                     b.id,
@@ -754,6 +769,90 @@ pub(crate) mod tests {
 #[cfg(test)]
 mod recovery_tests {
     use super::*;
+    fn with_recovery(delay_ms: u64) -> Store {
+        let mut s = super::tests::fixture();
+        let mut p = s.alert_get::<Policy>("policy", "policy").unwrap().unwrap();
+        for stage in p.stages.values_mut() {
+            for action in &mut stage.actions {
+                action.delay_ms = delay_ms;
+            }
+        }
+        p.recovery = vec![ResponseAction {
+            id: "recovered".into(),
+            destinations: vec!["mail".into(), "chat".into()],
+            delay_ms: 0,
+            repeat_ms: None,
+            until_ack: true,
+            max_attempts: 3,
+            retry_ms: 100,
+            expiry_ms: 10000,
+        }];
+        s.alert_put("policy", "policy", &p).unwrap();
+        s
+    }
+    fn resolve(s: &mut Store, now: i64) {
+        let revision = s.alert("disk").unwrap().revision;
+        s.alert_observe(
+            &Observation {
+                key: "disk".into(),
+                active: false,
+                stage: "warning".into(),
+                severity: "warning".into(),
+                message: "recovered".into(),
+                labels: BTreeMap::new(),
+                reset_ack: false,
+            },
+            revision,
+            "watch",
+            now,
+        )
+        .unwrap();
+    }
+    fn recoveries(s: &Store) -> Vec<Delivery> {
+        s.alert_deliveries()
+            .unwrap()
+            .into_iter()
+            .filter(|j| !j.active)
+            .collect()
+    }
+    #[test]
+    fn recovery_follows_a_delivered_firing_notice() {
+        let mut s = with_recovery(0);
+        s.alert_schedule(0).unwrap();
+        for j in s.alert_deliveries().unwrap() {
+            s.alert_claim_delivery(&j.id, 0).unwrap().unwrap();
+            s.alert_finish_delivery(&j.id, Outcome::Sent, 1).unwrap();
+        }
+        resolve(&mut s, 2);
+        s.alert_schedule(3).unwrap();
+        assert_eq!(recoveries(&s).len(), 2);
+    }
+    #[test]
+    fn recovery_is_silent_when_no_firing_notice_was_attempted() {
+        // A delayed firing notice superseded by a quick resolution (e.g. a monitoring
+        // input gap during a host reboot) must not produce an orphan "recovered".
+        let mut s = with_recovery(30000);
+        s.alert_schedule(0).unwrap();
+        assert!(s.alert_deliveries().unwrap().is_empty());
+        resolve(&mut s, 15000);
+        s.alert_schedule(15001).unwrap();
+        s.alert_schedule(60000).unwrap();
+        assert!(s.alert_deliveries().unwrap().is_empty());
+    }
+    #[test]
+    fn recovery_only_reaches_destinations_that_were_notified() {
+        let mut s = with_recovery(0);
+        s.alert_schedule(0).unwrap();
+        let jobs = s.alert_deliveries().unwrap();
+        let notified = jobs.iter().find(|j| j.destination == "mail").unwrap();
+        s.alert_claim_delivery(&notified.id, 0).unwrap().unwrap();
+        s.alert_finish_delivery(&notified.id, Outcome::Sent, 1)
+            .unwrap();
+        resolve(&mut s, 2);
+        s.alert_schedule(3).unwrap();
+        let sent: Vec<_> = recoveries(&s).into_iter().map(|j| j.destination).collect();
+        assert_eq!(sent, vec!["mail".to_string()]);
+    }
     #[test]
     fn silence_pauses_pending_without_replaying_missed_intervals() {
         let mut s = super::tests::fixture();

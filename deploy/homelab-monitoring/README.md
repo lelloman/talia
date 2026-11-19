@@ -17,7 +17,7 @@ or forwards them to Alertmanager. No Talìa binary or dashboard rebuild was requ
   partial/warning results, original labels and sampled values.
 - `condition.js`: independent pending duration per label set, latched firing until
   a fresh query proves recovery, and reset pending durations after collection gaps.
-- `availability.js`: a separate warning after two minutes of unavailable/stale input.
+- `availability.js`: a separate warning after five continuous minutes of unavailable/stale input.
 - `deploy.py`: version-guarded MCP publishing, live definition backups, existing
   approved destination lookup, and shadow/notification configuration.
 
@@ -164,3 +164,24 @@ count. It had silently stored nothing for weeks because the runners' MusicFM
 environment was missing. Pezzottify starts every job's execution series at zero
 on registration, so the first failure after a restart is a visible increase.
 Publishing it adds one condition and one input guard.
+
+## Notification noise reduction (2026-11-19)
+
+A homelab reboot at 05:00 sent 41 "monitoring input recovered" messages for input
+alarms that were never delivered: the guards counted Talìa's own downtime as stale
+input, opened immediately on restart and resolved 15 seconds later, before their
+30-second firing delay. Two changes stop this:
+
+- The engine sends a recovery notice to a destination only when a firing notice for
+  the same occurrence was attempted there. Incidents that resolve before their first
+  notice (delayed actions, silences, startup gaps) stay silent on recovery as well.
+- `availability.js` requires five minutes of continuously observed unavailable input,
+  and an evaluation gap of more than a minute (restart) restarts that clock.
+
+Apply policy source changes with the guarded helper, which preserves live stages,
+actions, recovery and bindings:
+
+```sh
+python3 deploy/homelab-monitoring/update-policy-sources.py --backup /private/policy-preview
+python3 deploy/homelab-monitoring/update-policy-sources.py --backup /private/policy-applied --apply
+```
