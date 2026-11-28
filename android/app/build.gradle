@@ -14,7 +14,7 @@ if (git('rev-parse', '--is-shallow-repository') == 'true') throw new GradleExcep
 def commitCount = git('rev-list', '--count', 'HEAD').toInteger()
 def appVersion = "${providers.gradleProperty('taliaVersionMajor').get()}.${providers.gradleProperty('taliaVersionMinor').get()}.${commitCount}"
 def newShell = providers.gradleProperty('paravoidNewShell').map { it.toBoolean() }.getOrElse(false)
-def baselinePath = providers.gradleProperty('paravoidBaselineDirectory').getOrElse('../paravoid-baselines/apk-6')
+def baselinePath = providers.gradleProperty('paravoidBaselineDirectory').getOrElse('../paravoid-baselines/apk-7')
 // The shell contract pins the manifest versionName, so payload builds keep the accepted shell's
 // value; a new shell generation takes the current app version.
 def acceptedVersionName = {
@@ -75,7 +75,7 @@ paravoid {
     payloadProguardFiles.from(file('payload-rules.pro'))
     crashRecovery { enabled = true; updater = 'default' }
     payloadVersion = providers.gradleProperty('paravoidPayloadVersion').map { it.toLong() }.getOrElse(commitCount.toLong())
-    // APK 6 carries Paravoid 32461c8336's update engine; installed runtime changes need a new shell.
+    // APK 7 carries Paravoid 90e0a77ffd's update engine; installed runtime changes need a new shell.
     if (!newShell) {
         baselineDirectory = layout.projectDirectory.dir(baselinePath)
     }
