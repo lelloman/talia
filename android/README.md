@@ -416,3 +416,18 @@ The screen refreshes while visible and offers explicit Refresh after errors.
 This requires the matching `/native/alerts` backend; older servers display an
 update-required message. Native alerts uses the same account permissions as web
 alerts, without storing an operator credential on the phone.
+
+## Paravoid 90e0a77ffd (APK 7)
+
+The shell carries Paravoid `90e0a77ffd`. Its built-in WebSocket push used to reject any
+repeated response header. Behind the two reverse proxies in front of `store.lelloman.com`,
+`Server` and `Alt-Svc` arrive twice, so instant update hints never worked off the home LAN.
+The new runtime fixes this, logs push failures and resets the reconnect backoff. The range
+also brings fixes for embedded-bootstrap recovery and killed first-run trials, plus Paravoid's
+default full-screen restart page and Italian shell strings. No optional Paravoid feature is
+enabled: there is no `restartTheme`, recovery actions or `setBusy`.
+
+Runtime and pinned-resource changes need a new shell generation. The new baseline is
+`paravoid-baselines/apk-7`, with contract `87aad648…3084` and shell `versionName` 0.3.199.
+`versionCode` and the embedded payload are the release commit count. Release builds need
+`LELLOSTORE_SIGNING_CERTIFICATES` set to the Store pin, as in APK 6.
