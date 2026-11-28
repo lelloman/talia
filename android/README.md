@@ -431,3 +431,17 @@ Runtime and pinned-resource changes need a new shell generation. The new baselin
 `paravoid-baselines/apk-7`, with contract `87aad648…3084` and shell `versionName` 0.3.199.
 `versionCode` and the embedded payload are the release commit count. Release builds need
 `LELLOSTORE_SIGNING_CERTIFICATES` set to the Store pin, as in APK 6.
+
+## Paravoid 8e29d356e0 (APK 8)
+
+The shell carries Paravoid `8e29d356e0`. Its update screen gains a Previous versions card that
+relaunches a retained older payload after a confirmation, through the normal coordinated restart
+and startup trial, and holds automatic updates until a strictly newer version arrives or the user
+resumes them. Crash recovery links to the list. The selection journal moves to version 4: a shell
+downgraded to an older runtime cannot read a journal this runtime rewrote. No optional Paravoid
+feature is enabled.
+
+Runtime changes need a new shell generation. The new baseline is `paravoid-baselines/apk-8`,
+with contract `3cf40ec0…b0ea` and shell `versionName` 0.3.201. `versionCode` and the embedded
+payload are the release commit count. Release builds need `LELLOSTORE_SIGNING_CERTIFICATES` set
+to the Store pin, as in APK 7.
