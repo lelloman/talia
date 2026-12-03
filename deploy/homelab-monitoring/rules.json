@@ -544,5 +544,61 @@
       "summary": "Pezzottify track embedding sync failing",
       "description": "Track embedding sync failed {{ $value }} time(s) in the last 26h (errors and no embeddings stored). Check the Simple-AI audio runners (scripts/setup-audio.sh) and the job audit log."
     }
+  },
+  {
+    "name": "FarlabSctWakeFailed",
+    "query": "farlab_sct_unit_failed{unit=\"sct-nas-wake.service\"} == 1",
+    "forMs": 0,
+    "intervalMs": 60000,
+    "labels": {
+      "category": "availability",
+      "severity": "critical"
+    },
+    "annotations": {
+      "summary": "farlab could not wake the NAS for ScT",
+      "description": "sct-nas-wake.service failed on farlab: the DS118 did not answer on NFS within 5 minutes of wake-on-LAN. ScT requests get 503 until it does. See homelab farlab/README.md \u00a75."
+    }
+  },
+  {
+    "name": "FarlabSctStorageFailed",
+    "query": "farlab_sct_unit_failed{unit=~\"srv-sct.mount|sct.service\"} == 1",
+    "forMs": 60000,
+    "intervalMs": 60000,
+    "labels": {
+      "category": "availability",
+      "severity": "critical"
+    },
+    "annotations": {
+      "summary": "ScT {{ $labels.unit }} failed on farlab",
+      "description": "{{ $labels.unit }} is in failed state on farlab (NFS mount or ScT container). The next request retries; check journalctl -u {{ $labels.unit }}."
+    }
+  },
+  {
+    "name": "FarlabSctContainerUnhealthy",
+    "query": "farlab_sct_container_healthy == 0",
+    "forMs": 300000,
+    "intervalMs": 60000,
+    "labels": {
+      "category": "availability",
+      "severity": "critical"
+    },
+    "annotations": {
+      "summary": "{{ $labels.name }} is not healthy on farlab",
+      "description": "The always-on ScT container {{ $labels.name }} on farlab has not been running and healthy for 5 minutes; ScT cannot be reached or cannot store metadata."
+    }
+  },
+  {
+    "name": "FarlabSctProbeStale",
+    "query": "time() - farlab_sct_probe_timestamp_seconds > 600",
+    "forMs": 0,
+    "intervalMs": 60000,
+    "labels": {
+      "category": "monitoring",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "farlab ScT probe stopped reporting",
+      "description": "sct-probe.timer on farlab has not refreshed /var/lib/farlab-probes/sct.prom for over 10 minutes, so the farlab ScT alerts are blind."
+    }
   }
 ]
