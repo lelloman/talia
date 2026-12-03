@@ -614,5 +614,61 @@
       "summary": "LelloAuth has no recent ScT backup",
       "description": "LelloAuth uploads a recovery archive to ScT on farlab every 72 hours. The last committed backup is older than 86 hours, or LelloAuth reports none. Check the lelloauth container logs (ScT backup failed) and the farlab ScT alerts."
     }
+  },
+  {
+    "name": "FarlabSctRootQuotaHigh",
+    "query": "last_over_time(sct_root_quota_utilization_max_ratio[7d]) >= 0.8",
+    "forMs": 600000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "An ScT root on farlab is over 80% of its quota",
+      "description": "The fullest ScT root uses {{ $value | humanizePercentage }} of its quota. Backups into it start failing at 100%. Raise the quota or lower retention (keep_versions / min_superseded_days). ScT on farlab exports this only while it is attached (the NAS sleeps otherwise), so the rule uses the last value seen in 7 days."
+    }
+  },
+  {
+    "name": "FarlabSctRootQuotaFull",
+    "query": "last_over_time(sct_root_quota_utilization_max_ratio[7d]) >= 0.95",
+    "forMs": 600000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "critical"
+    },
+    "annotations": {
+      "summary": "An ScT root on farlab is at 95% of its quota",
+      "description": "The fullest ScT root uses {{ $value | humanizePercentage }} of its quota; the next backups into it will be refused. Raise the quota now. ScT on farlab exports this only while it is attached (the NAS sleeps otherwise), so the rule uses the last value seen in 7 days."
+    }
+  },
+  {
+    "name": "FarlabSctAllocationHigh",
+    "query": "last_over_time(sct_root_allocation_utilization_max_ratio[7d]) >= 0.8",
+    "forMs": 600000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "An ScT root on farlab is over 80% of its storage allocation",
+      "description": "The fullest ScT root uses {{ $value | humanizePercentage }} of its reserved storage allocation on the NAS. Raise the allocation or reduce retention. ScT on farlab exports this only while it is attached (the NAS sleeps otherwise), so the rule uses the last value seen in 7 days."
+    }
+  },
+  {
+    "name": "SecretsBackupStale",
+    "query": "(time() - max(secrets_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) or absent(secrets_backup_last_success_timestamp_seconds{destination=\"sct\"})",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Homelab's secrets have no recent backup",
+      "description": "The secrets-backup container on homelab checks ~/homelab-secrets and the checkout's untracked secrets every 24 hours and uploads them to ScT on farlab when they change. No confirmed backup for over 30 hours, or no metric. Check docker logs secrets-backup and the farlab ScT alerts."
+    }
   }
 ]
