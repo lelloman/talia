@@ -600,5 +600,19 @@
       "summary": "farlab ScT probe stopped reporting",
       "description": "sct-probe.timer on farlab has not refreshed /var/lib/farlab-probes/sct.prom for over 10 minutes, so the farlab ScT alerts are blind."
     }
+  },
+  {
+    "name": "LelloAuthBackupStale",
+    "query": "(time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 309600) or absent(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"})",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "LelloAuth has no recent ScT backup",
+      "description": "LelloAuth uploads a recovery archive to ScT on farlab every 72 hours. The last committed backup is older than 86 hours, or LelloAuth reports none. Check the lelloauth container logs (ScT backup failed) and the farlab ScT alerts."
+    }
   }
 ]
