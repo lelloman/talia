@@ -61,10 +61,11 @@ the preview, apply, repeat and mismatched-collector paths against a local fixtur
 The publisher preserves existing live overrides on redeployment; update binding
 parameters explicitly to apply changed defaults.
 
-`ServiceDown` ignores targets on Boxo (`192.168.1.34`) while idle-manager reports
-it off, waking, suspending or suspended, and for five minutes after any Boxo state
-change, so its five-minute idle suspend is not reported as Pezzottify being down.
-A failure while Boxo is settled awake still alerts, as does any target when the
+`ServiceDown` ignores targets on Boxo (`192.168.1.34`) and penso1 (`192.168.1.45`,
+added 2026-12-03) while idle-manager reports that node off, waking, suspending or
+suspended, and for five minutes after any of its state changes, so a five-minute
+idle suspend is not reported as its services being down. A failure while the node
+is settled awake still alerts, as does any target when the
 idle-manager metric is missing. Apply query-only changes from `rules.json` with
 `update-queries.py`; it touches only collectors whose query differs:
 
