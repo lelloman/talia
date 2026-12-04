@@ -670,5 +670,19 @@
       "summary": "Homelab's secrets have no recent backup",
       "description": "The secrets-backup container on homelab checks ~/homelab-secrets and the checkout's untracked secrets every 24 hours and uploads them to ScT on farlab when they change. No confirmed backup for over 30 hours, or no metric. Check docker logs secrets-backup and the farlab ScT alerts."
     }
+  },
+  {
+    "name": "FucinaBackupStale",
+    "query": "(time() - max(fucina_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) or absent(fucina_backup_last_success_timestamp_seconds{destination=\"sct\"})",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Fucina has no recent backup",
+      "description": "The fucina-backup container on homelab archives Forgejo's database, repositories and keys every 24 hours and uploads them to ScT on farlab when they change. No confirmed backup for over 30 hours, or no metric. Check docker logs fucina-backup and the farlab ScT alerts."
+    }
   }
 ]
