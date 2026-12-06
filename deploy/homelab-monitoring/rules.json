@@ -602,6 +602,20 @@
     }
   },
   {
+    "name": "FarlabSctCheckpointMissing",
+    "query": "((max(farlab_sct_last_attach_timestamp_seconds) > max(farlab_sct_checkpoint_last_success_timestamp_seconds)) and on() (max(farlab_sct_unit_active{unit=\"sct.service\"}) == 0) and on() (max(farlab_sct_last_attach_timestamp_seconds) > 0)) or absent(farlab_sct_checkpoint_last_success_timestamp_seconds)",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "farlab ScT session ended without a catalog checkpoint",
+      "description": "ScT on farlab was attached and has stopped, but no catalog checkpoint was exported and verified since that attach (or the checkpoint metric is missing). Without fresh checkpoints, losing farlab's T7 loses ScT's catalog. Check journalctl -u sct-checkpoint.service on farlab and /var/lib/farlab-probes/sct-checkpoint.prom (farlab README §5)."
+    }
+  },
+  {
     "name": "LelloAuthBackupStale",
     "query": "(time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 309600) or absent(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"})",
     "forMs": 1800000,
