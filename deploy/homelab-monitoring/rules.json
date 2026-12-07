@@ -374,7 +374,7 @@
     },
     "annotations": {
       "summary": "Hourly host health collection is overdue",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -388,7 +388,7 @@
     },
     "annotations": {
       "summary": "Health collection failed: {{ $labels.check }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -402,7 +402,7 @@
     },
     "annotations": {
       "summary": "Container stopped or missing: {{ $labels.container }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -416,7 +416,7 @@
     },
     "annotations": {
       "summary": "Container unhealthy: {{ $labels.container }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -430,7 +430,7 @@
     },
     "annotations": {
       "summary": "Service health endpoint failed: {{ $labels.service }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -444,7 +444,7 @@
     },
     "annotations": {
       "summary": "Database unreadable: {{ $labels.database }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -458,7 +458,7 @@
     },
     "annotations": {
       "summary": "SQLite quick_check failed: {{ $labels.database }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -472,7 +472,7 @@
     },
     "annotations": {
       "summary": "Certificate could not be checked: {{ $labels.domain }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -486,7 +486,7 @@
     },
     "annotations": {
       "summary": "Certificate expires soon: {{ $labels.domain }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -500,7 +500,7 @@
     },
     "annotations": {
       "summary": "Certificate expires within seven days: {{ $labels.domain }}",
-      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Tal\u00eca and the host health-check log."
+      "description": "Measured value: {{ $value }}. Hourly host probe; inspect Talìa and the host health-check log."
     }
   },
   {
@@ -556,7 +556,7 @@
     },
     "annotations": {
       "summary": "farlab could not wake the NAS for ScT",
-      "description": "sct-nas-wake.service failed on farlab: the DS118 did not answer on NFS within 5 minutes of wake-on-LAN. ScT requests get 503 until it does. See homelab farlab/README.md \u00a75."
+      "description": "sct-nas-wake.service failed on farlab: the DS118 did not answer on NFS within 5 minutes of wake-on-LAN. ScT requests get 503 until it does. See homelab farlab/README.md §5."
     }
   },
   {
@@ -612,7 +612,7 @@
     },
     "annotations": {
       "summary": "farlab ScT session ended without a catalog checkpoint",
-      "description": "ScT on farlab was attached and has stopped, but no catalog checkpoint was exported and verified since that attach (or the checkpoint metric is missing). Without fresh checkpoints, losing farlab's T7 loses ScT's catalog. Check journalctl -u sct-checkpoint.service on farlab and /var/lib/farlab-probes/sct-checkpoint.prom (farlab README \u00a75)."
+      "description": "ScT on farlab was attached and has stopped, but no catalog checkpoint was exported and verified since that attach (or the checkpoint metric is missing). Without fresh checkpoints, losing farlab's T7 loses ScT's catalog. Check journalctl -u sct-checkpoint.service on farlab and /var/lib/farlab-probes/sct-checkpoint.prom (farlab README §5)."
     }
   },
   {
