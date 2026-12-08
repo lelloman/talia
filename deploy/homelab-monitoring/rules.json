@@ -616,6 +616,34 @@
     }
   },
   {
+    "name": "FarlabSctMirrorFailed",
+    "query": "(max(farlab_sct_mirror_last_ok) == 0) or (max(farlab_sct_mirror_last_corrupt_objects) > 0)",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "farlab's T7 mirror of ScT failed or found a corrupt file",
+      "description": "At the end of the last ScT session, copying the checkpoints and content from the NAS to /srv/farlab-data/sct-mirror on farlab's T7 failed, or re-hashing found a file that no longer matches its digest (it is deleted and copied again next session). Until it succeeds, losing the NAS may lose recent backups. Check journalctl -u sct-checkpoint.service on farlab and /var/lib/farlab-probes/sct-mirror.prom (farlab README §5)."
+    }
+  },
+  {
+    "name": "FarlabSctMirrorStale",
+    "query": "(time() - max(farlab_sct_mirror_last_complete_timestamp_seconds) > 172800) or absent(farlab_sct_mirror_last_complete_timestamp_seconds)",
+    "forMs": 3600000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "farlab's T7 mirror of ScT is more than 2 days behind",
+      "description": "No ScT session in the last 2 days ended with the newest checkpoint fully copied to /srv/farlab-data/sct-mirror on farlab's T7. Either no session ran, the copy keeps failing, or a large backlog is still being copied within the per-session budget (farlab_sct_mirror_pending_bytes). Until it catches up, losing the NAS loses the backups not yet mirrored. Check journalctl -u sct-checkpoint.service on farlab (farlab README §5)."
+    }
+  },
+  {
     "name": "LelloAuthBackupStale",
     "query": "((time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) unless on() (max(lelloauth_backup_deferred_until_timestamp_seconds{destination=\"sct\"}) > time())) or (time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 172800) or absent(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"})",
     "forMs": 1800000,
