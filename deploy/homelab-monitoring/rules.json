@@ -617,7 +617,7 @@
   },
   {
     "name": "LelloAuthBackupStale",
-    "query": "(time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 309600) or absent(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"})",
+    "query": "((time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) unless on() (max(lelloauth_backup_deferred_until_timestamp_seconds{destination=\"sct\"}) > time())) or (time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 172800) or absent(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"})",
     "forMs": 1800000,
     "intervalMs": 300000,
     "labels": {
@@ -626,7 +626,7 @@
     },
     "annotations": {
       "summary": "LelloAuth has no recent ScT backup",
-      "description": "LelloAuth uploads a recovery archive to ScT on farlab every 72 hours. The last committed backup is older than 86 hours, or LelloAuth reports none. Check the lelloauth container logs (ScT backup failed) and the farlab ScT alerts."
+      "description": "LelloAuth uploads a recovery archive to ScT on farlab every 17 hours; while farlab's NAS sleeps a backup waits for ScT's nightly wake window (02:00 UTC). No committed backup for over 30 hours unless it is waiting for that window, for over 48 hours in any case, or LelloAuth reports none. Check the lelloauth container logs (ScT backup failed) and the farlab ScT alerts."
     }
   },
   {
@@ -711,6 +711,20 @@
     "annotations": {
       "summary": "LelloStore has no recent backup",
       "description": "The lellostore-backup container on homelab archives LelloStore's database, packages, uploads and Paravoid signing config every 17 hours and uploads them to ScT on farlab when they change; while farlab's NAS sleeps a run waits for ScT's nightly wake window (02:00 UTC). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric. Check docker logs lellostore-backup and the farlab ScT alerts."
+    }
+  },
+  {
+    "name": "HomeAssistantBackupStale",
+    "query": "((time() - max(home_assistant_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) unless on() (max(home_assistant_backup_deferred_until_timestamp_seconds{destination=\"sct\"}) > time())) or (time() - max(home_assistant_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 172800) or absent(home_assistant_backup_last_success_timestamp_seconds{destination=\"sct\"})",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Home Assistant has no recent backup",
+      "description": "The home-assistant-backup container on homelab archives Home Assistant's configuration, .storage, Zigbee database, recorder history and energy database every 17 hours and uploads them to ScT on farlab when they change; while farlab's NAS sleeps a run waits for ScT's nightly wake window (02:00 UTC). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric. Check docker logs home-assistant-backup and the farlab ScT alerts."
     }
   }
 ]
