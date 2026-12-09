@@ -644,6 +644,20 @@
     }
   },
   {
+    "name": "FarlabNasOnTooLong",
+    "query": "(max(farlab_nas_reachable) == 1) and on() (min_over_time(max(farlab_nas_reachable)[2h:1m]) == 1)",
+    "forMs": 60000,
+    "intervalMs": 60000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "farlab's NAS has been on for 2 hours",
+      "description": "The farlab NAS has answered on NFS for 2 hours without a break: still on at 05:00 after its 03:00 power-on, or a daytime wake that never ended. It powers itself off after 10 idle minutes from 04:00 (nas/auto-poweroff.sh), so something keeps using it: a backup or ScT job still running, a mirror backlog, or an open SMB, DSM or SSH session. Check journalctl -u sct.service -u sct-checkpoint.service on farlab and the NAS's /var/log/farlab-auto-poweroff.log (farlab README §5)."
+    }
+  },
+  {
     "name": "LelloAuthBackupStale",
     "query": "((time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) unless on() (max(lelloauth_backup_deferred_until_timestamp_seconds{destination=\"sct\"}) > time())) or (time() - max(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 172800) or absent(lelloauth_backup_last_success_timestamp_seconds{destination=\"sct\"})",
     "forMs": 1800000,
