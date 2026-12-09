@@ -838,5 +838,19 @@
       "summary": "A backup to ScT is failing",
       "description": "Every sct-archive archive (homelab and penso1) exports <prefix>_last_failure_timestamp_seconds: the time of the last failed cycle, 0 again after the next success. Waiting for ScT's wake window is not a failure. This fires when an archive has kept failing for 2 hours (a failed cycle retries after 30 minutes), long before its BackupStale alert, and names it in the archive label. Check docker logs <archive>-backup on homelab, or journalctl -u penso1-sct-archive on penso1, and the farlab ScT alerts."
     }
+  },
+  {
+    "name": "TaliaBackupStale",
+    "query": "((time() - max(talia_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) unless on() (max(talia_backup_deferred_until_timestamp_seconds{destination=\"sct\"}) > time())) or (time() - max(talia_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 172800) or absent(talia_backup_last_success_timestamp_seconds{destination=\"sct\"})",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Talìa has no recent backup",
+      "description": "The talia-backup container on homelab archives Talìa's database, auth database and credential keys every 17 hours and uploads them to ScT on farlab when they change; while farlab's NAS sleeps a run waits for ScT's nightly wake window (02:00 UTC). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric. Check docker logs talia-backup and the farlab ScT alerts."
+    }
   }
 ]
