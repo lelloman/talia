@@ -852,5 +852,19 @@
       "summary": "Talìa has no recent backup",
       "description": "The talia-backup container on homelab archives Talìa's database, auth database and credential keys every 17 hours and uploads them to ScT on farlab when they change; while farlab's NAS sleeps a run waits for ScT's nightly wake window (02:00 UTC). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric. Check docker logs talia-backup and the farlab ScT alerts."
     }
+  },
+  {
+    "name": "SimpleAIBackupStale",
+    "query": "((time() - max(simple_ai_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 108000) unless on() (max(simple_ai_backup_deferred_until_timestamp_seconds{destination=\"sct\"}) > time())) or (time() - max(simple_ai_backup_last_success_timestamp_seconds{destination=\"sct\"}) > 172800) or absent(simple_ai_backup_last_success_timestamp_seconds{destination=\"sct\"})",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "SimpleAI accounts have no recent backup",
+      "description": "The simple-ai-backup container on homelab archives SimpleAI's accounts.db (users, API keys, runners) every 17 hours and uploads it to ScT on farlab when it changes; while farlab's NAS sleeps a run waits for ScT's nightly wake window (02:00 UTC). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric. Check docker logs simple-ai-backup and the farlab ScT alerts."
+    }
   }
 ]
