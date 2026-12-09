@@ -824,5 +824,19 @@
       "summary": "Sancerchino has no recent backup",
       "description": "penso1-sct-archive.service archives San Cerchino once a week at 02:15 UTC, inside ScT's wake window, and uploads it to ScT on farlab (the upload may continue past the window): a pg_dump of its database without the derived and re-importable tables' data, the referenced archive blobs and files, and the homepage document packs, dumped by penso1-sancerchino-dump.service at 01:00 UTC the same night. penso1 sleeps when idle, so its metrics are read with last_over_time; idle-manager wakes it for the dump and the nightly run. No confirmed backup for over 8 days unless the run is waiting for that window, for over 9 days in any case, or no metric for 10 days. Check journalctl -u penso1-sancerchino-dump and -u penso1-sct-archive on penso1, sancerchino_dump_last_failure_timestamp_seconds, idle-manager's wakeups penso1-backup/sancerchino-dump and penso1-backup/sct-archive, and the farlab ScT alerts."
     }
+  },
+  {
+    "name": "BackupFailing",
+    "query": "max by (archive) (label_replace(last_over_time({__name__=~\".+_backup_last_failure_timestamp_seconds\",destination=\"sct\"}[3d]), \"archive\", \"$1\", \"__name__\", \"(.+)_backup_last_failure_timestamp_seconds\")) > 0",
+    "forMs": 7200000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "A backup to ScT is failing",
+      "description": "Every sct-archive archive (homelab and penso1) exports <prefix>_last_failure_timestamp_seconds: the time of the last failed cycle, 0 again after the next success. Waiting for ScT's wake window is not a failure. This fires when an archive has kept failing for 2 hours (a failed cycle retries after 30 minutes), long before its BackupStale alert, and names it in the archive label. Check docker logs <archive>-backup on homelab, or journalctl -u penso1-sct-archive on penso1, and the farlab ScT alerts."
+    }
   }
 ]
