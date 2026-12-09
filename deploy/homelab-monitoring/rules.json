@@ -754,5 +754,47 @@
       "summary": "Home Assistant has no recent backup",
       "description": "The home-assistant-backup container on homelab archives Home Assistant's configuration, .storage, Zigbee database, recorder history and energy database every 17 hours and uploads them to ScT on farlab when they change; while farlab's NAS sleeps a run waits for ScT's nightly wake window (02:00 UTC). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric. Check docker logs home-assistant-backup and the farlab ScT alerts."
     }
+  },
+  {
+    "name": "ReportHubBackupStale",
+    "query": "((time() - max(last_over_time(report_hub_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])) > 108000) unless on() (max(last_over_time(report_hub_backup_deferred_until_timestamp_seconds{destination=\"sct\"}[3d])) > time())) or (time() - max(last_over_time(report_hub_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])) > 172800) or absent_over_time(report_hub_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Report Hub has no recent backup",
+      "description": "penso1-sct-archive.service archives Report Hub's database once per night at 02:15 UTC, inside ScT's wake window, and uploads it to ScT on farlab when it changed. penso1 sleeps when idle, so its metrics are read with last_over_time; idle-manager wakes it for the nightly run (penso1-sct-archive.service). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric for 3 days. Check journalctl -u penso1-sct-archive on penso1, idle-manager's wakeup penso1-backup/sct-archive and the farlab ScT alerts."
+    }
+  },
+  {
+    "name": "ObservoBackupStale",
+    "query": "((time() - max(last_over_time(observo_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])) > 108000) unless on() (max(last_over_time(observo_backup_deferred_until_timestamp_seconds{destination=\"sct\"}[3d])) > time())) or (time() - max(last_over_time(observo_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])) > 172800) or absent_over_time(observo_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Observo has no recent backup",
+      "description": "penso1-sct-archive.service archives Observo's database once per night at 02:15 UTC, inside ScT's wake window, and uploads it to ScT on farlab when it changed. penso1 sleeps when idle, so its metrics are read with last_over_time; idle-manager wakes it for the nightly run (penso1-sct-archive.service). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric for 3 days. Check journalctl -u penso1-sct-archive on penso1, idle-manager's wakeup penso1-backup/sct-archive and the farlab ScT alerts."
+    }
+  },
+  {
+    "name": "FavzettoBackupStale",
+    "query": "((time() - max(last_over_time(favzetto_backup_last_success_timestamp_seconds{destination=\"sct\"}[10d])) > 691200) unless on() (max(last_over_time(favzetto_backup_deferred_until_timestamp_seconds{destination=\"sct\"}[10d])) > time())) or (time() - max(last_over_time(favzetto_backup_last_success_timestamp_seconds{destination=\"sct\"}[10d])) > 777600) or absent_over_time(favzetto_backup_last_success_timestamp_seconds{destination=\"sct\"}[10d])",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Favzetto has no recent backup",
+      "description": "penso1-sct-archive.service archives Favzetto's data directory (database and storage) once a week at 02:15 UTC, inside ScT's wake window, and uploads it to ScT on farlab when it changed. penso1 sleeps when idle, so its metrics are read with last_over_time; idle-manager wakes it for the nightly run (penso1-sct-archive.service). No confirmed backup for over 8 days unless the run is waiting for that window, for over 9 days in any case, or no metric for 10 days. Check journalctl -u penso1-sct-archive on penso1, idle-manager's wakeup penso1-backup/sct-archive and the farlab ScT alerts."
+    }
   }
 ]
