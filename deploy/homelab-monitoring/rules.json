@@ -135,8 +135,22 @@
       "severity": "critical"
     },
     "annotations": {
-      "description": "A successful login came from outside the allowed source networks or used a method other than public-key authentication. Check journalctl -u vps-security-monitor (VPS) or journalctl -t homelab-security-monitor (homelab) on the host. Detection is retained for 24 hours; this is an investigation signal, not proof of intrusion.",
+      "description": "A successful login used a method other than public-key authentication (password, keyboard-interactive, ...), from any source including an allowed one. Public-key logins from new sources are reported separately as NewSourceSSHKeyLogin. Check journalctl -u vps-security-monitor (VPS) or journalctl -t homelab-security-monitor (homelab) on the host. Detection is retained for 24 hours; this is an investigation signal, not proof of intrusion.",
       "summary": "Unexpected successful SSH login on {{ $labels.instance }}"
+    }
+  },
+  {
+    "name": "NewSourceSSHKeyLogin",
+    "query": "({__name__=~\"(vps|homelab)_security_new_source_key_login_timestamp_seconds\"} > 0) and (time() - {__name__=~\"(vps|homelab)_security_new_source_key_login_timestamp_seconds\"} < 900)",
+    "forMs": 0,
+    "intervalMs": 15000,
+    "labels": {
+      "category": "security",
+      "severity": "info"
+    },
+    "annotations": {
+      "description": "{{ $labels.user }} logged in with a public key from {{ $labels.source }}, outside the allowed sources and not seen for that account in the last 90 days (for example the dynamic home address changed). FYI only: sent once, clears after 15 minutes without a recovery message. If you do not recognise it, check journalctl -u vps-security-monitor (VPS) or journalctl -t homelab-security-monitor (homelab) and the account's authorized keys.",
+      "summary": "SSH key login from a new source on {{ $labels.instance }}"
     }
   },
   {

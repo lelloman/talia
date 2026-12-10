@@ -2,7 +2,7 @@
 """Preview/apply policy source changes to existing infra policies only.
 
 Only the `source` of `infra-availability` (availability.js) and `infra-warning` /
-`infra-critical` (condition.js) is compared and updated. Stages, delivery actions,
+`infra-critical` / `infra-info` (condition.js) is compared and updated. Stages, delivery actions,
 recovery, bindings, acknowledgements and evaluation state are preserved as live.
 """
 import argparse
@@ -16,6 +16,7 @@ SOURCES = {
     'infra-availability': 'availability.js',
     'infra-warning': 'condition.js',
     'infra-critical': 'condition.js',
+    'infra-info': 'condition.js',
 }
 
 

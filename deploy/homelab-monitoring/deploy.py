@@ -83,6 +83,37 @@ def changes(rules):
     return out
 
 
+SEVERITIES = ['warning', 'critical', 'info']
+
+
+def policy_document(severity, version, destinations, delivery):
+    """Shared policy for one severity, or the input-availability guard.
+
+    `info` conditions are FYIs: one immediate message per new occurrence or new
+    affected member, no repeats, nothing to acknowledge and no recovery message.
+    """
+    source = (ROOT/('availability.js' if severity=='availability' else 'condition.js')).read_text()
+    actions, recovery = [], []
+    if delivery and severity == 'info':
+        actions = [dict(id='telegram', destinations=destinations, delay_ms=0, until_ack=False,
+            max_attempts=3, retry_ms=30000, expiry_ms=3600000)]
+    elif delivery:
+        actions = [dict(id='telegram', destinations=destinations, delay_ms=0 if severity=='critical' else 30000,
+            repeat_ms=14400000 if severity=='critical' else 43200000, until_ack=True,
+            max_attempts=3, retry_ms=30000, expiry_ms=14400000)]
+        recovery = [dict(id='recovered', destinations=destinations, max_attempts=3, retry_ms=30000)]
+    return dict(id='infra-'+severity, version=version, source=source,
+        stages={s:dict(reset_ack=True, actions=actions) for s in ['firing-a','firing-b']}, recovery=recovery)
+
+
+def binding_params(rule):
+    params = dict(name=rule['name'], forMs=rule['forMs'], staleMs=max(90000, rule['intervalMs']*3),
+        severity=rule['labels']['severity'], summary=rule['annotations']['summary'], description=rule['annotations']['description'])
+    if rule['name'] == 'SSHAuthenticationFailureBurst':
+        params['notify'] = False
+    return params
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--enable-delivery', action='store_true')
@@ -142,26 +173,17 @@ def main():
             save('validation.json', valid)
             if not valid['valid']: raise RuntimeError(valid)
             save('catalog-save.json', mutate('definitions_save', {'changeSet':cs}))
-        for severity in ['warning','critical','availability']:
+        unknown = {r['labels']['severity'] for r in rules} - set(SEVERITIES)
+        if unknown: raise RuntimeError('No policy for severity: '+', '.join(sorted(unknown)))
+        for severity in SEVERITIES+['availability']:
             ident = 'infra-'+severity
-            source = (ROOT/('availability.js' if severity=='availability' else 'condition.js')).read_text()
             previous = next((p for p in config['policies'] if p['id']==ident), None)
             version = previous['version'] if previous else 0
-            actions = []
-            if args.enable_delivery:
-                actions = [dict(id='telegram', destinations=destinations, delay_ms=0 if severity=='critical' else 30000,
-                    repeat_ms=14400000 if severity=='critical' else 43200000, until_ack=True,
-                    max_attempts=3, retry_ms=30000, expiry_ms=14400000)]
-            policy = dict(id=ident, version=version+1, source=source,
-                stages={s:dict(reset_ack=True, actions=actions) for s in ['firing-a','firing-b']},
-                recovery=[dict(id='recovered', destinations=destinations, max_attempts=3, retry_ms=30000)] if args.enable_delivery else [])
+            policy = policy_document(severity, version+1, destinations, args.enable_delivery)
             mutate('alerts_policy_save', dict(policy=policy, expected=version))
         for rule in rules:
             ident = 'infra-'+rule['name']
-            params = dict(name=rule['name'], forMs=rule['forMs'], staleMs=max(90000, rule['intervalMs']*3),
-                severity=rule['labels']['severity'], summary=rule['annotations']['summary'], description=rule['annotations']['description'])
-            if rule['name'] == 'SSHAuthenticationFailureBurst':
-                params['notify'] = False
+            params = binding_params(rule)
             for guard in [False, True]:
                 bid = ident+('-input' if guard else '')
                 previous = next((b for b in config['bindings'] if b['id']==bid), None)

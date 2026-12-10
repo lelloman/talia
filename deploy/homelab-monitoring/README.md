@@ -28,7 +28,9 @@ acknowledgement so new problems are not hidden behind an earlier acknowledgement
 Full label/value evidence is in `engine_read` on `infra-ALERT_NAME`; notification
 messages are bounded. Critical alerts notify immediately and repeat every four hours;
 warnings wait 30 seconds and repeat every twelve hours. Acknowledgement stops repeats.
-Recovery sends once. Delivery retries, silences and history are owned by Talìa.
+Recovery sends once. Info conditions (`infra-info` policy) are FYIs: one immediate
+message per new occurrence or new affected member, no repeat, nothing to acknowledge
+and no recovery message. Delivery retries, silences and history are owned by Talìa.
 
 Notification tuning applied 2026-10-15 kept aggregate log counts and ordinary
 runner-capacity and queue-wait conditions in Talìa without Telegram firing or
@@ -102,6 +104,8 @@ one enabled, approved Telegram destination.
 
 ```sh
 node deploy/homelab-monitoring/test-policies.mjs
+node deploy/homelab-monitoring/test-ssh-login-fyi.mjs
+python3 deploy/homelab-monitoring/test-deploy.py
 python3 deploy/homelab-monitoring/deploy.py --backup /private/new-shadow-backup
 # After comparing shadow results, execute the host cutover and enable delivery:
 python3 deploy/homelab-monitoring/deploy.py --enable-delivery --backup /private/new-cutover-backup
@@ -186,3 +190,38 @@ actions, recovery and bindings:
 python3 deploy/homelab-monitoring/update-policy-sources.py --backup /private/policy-preview
 python3 deploy/homelab-monitoring/update-policy-sources.py --backup /private/policy-applied --apply
 ```
+
+## SSH key logins from new sources (2026-12-10)
+
+The home public address is dynamic; each change raised the critical, 24-hour
+`UnexpectedSSHLogin` on both VPSes for the homelab `talia-metrics` forwarding
+account and the administrator's own root key logins. The host monitor
+(`homelab/monitoring/security`) now splits successful logins:
+
+- Any non-public-key login (password, keyboard-interactive, ...) from any source:
+  `*_security_unexpected_ssh_login_*`, critical `UnexpectedSSHLogin`, unchanged.
+- A public-key login from outside the allowed sources, the first time the host sees
+  that account@source pair (pairs expire after 90 days unused, at most 256 kept):
+  `*_security_new_source_key_login_timestamp_seconds{user,source}`, which only
+  carries the latest such event. `NewSourceSSHKeyLogin` (severity `info`) sends one
+  message naming the host, account and address, stays active for 15 minutes and
+  clears without a recovery message. A second new pair while it is active is a new
+  affected member and sends its own message.
+
+Accepted trade-off: a stolen key used from a new address now produces only this FYI.
+
+`info` rules bind to a new `infra-info` policy (same `condition.js`): an immediate
+Telegram action without `repeat_ms` or `until_ack`, and no recovery actions.
+`deploy.py --enable-delivery` creates it with the new rule's collector and bindings.
+Existing bindings keep their live parameters, so apply the changed
+`UnexpectedSSHLogin` description with the guarded helper, which only touches the
+named rules' bindings:
+
+```sh
+python3 deploy/homelab-monitoring/update-binding-params.py --rule UnexpectedSSHLogin --backup /private/binding-preview
+python3 deploy/homelab-monitoring/update-binding-params.py --rule UnexpectedSSHLogin --backup /private/binding-applied --apply
+```
+
+Checks: `node deploy/homelab-monitoring/test-ssh-login-fyi.mjs` and
+`python3 deploy/homelab-monitoring/test-deploy.py` (offline; the latter also pins
+the warning, critical and availability policy documents to their previous shape).
