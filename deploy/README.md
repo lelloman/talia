@@ -117,6 +117,16 @@ After deployment, an administrator enables browser notifications in Settings and
 an alert policy targets the displayed destination ID. Real vendor delivery and
 OS permission must be qualified on that browser; local fixtures do not prove it.
 
+## Optional Android notifications
+
+Set `TALIA_NATIVE_PUSH_FILE` to a private JSON file naming a persistent P-256 VAPID
+private key, the VAPID subject and the allowed distributor origin
+(`https://store.lelloman.com`), and mount both read-only for UID 65532. Approve the
+key's public half in LelloStore → Administration → Notifications. Remove the obsolete
+`TALIA_STORE_NOTIFICATIONS_FILE` and its mount: LelloStore's former custom push API is
+gone, and users enable notifications again in the app. Outbound HTTPS must reach
+LelloStore. See [native notifications](../docs/store-notifications.md).
+
 ## Scheduled reports
 
 Reports reuse email/Telegram destinations and the private SMTP provider file.

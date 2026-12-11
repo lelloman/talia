@@ -58,7 +58,7 @@ pub fn endpoint_allowed(endpoint: &str, allowed: &[String]) -> bool {
             })
         })
 }
-async fn signing_key(path: &str) -> Result<::web_push::PartialVapidSignatureBuilder> {
+pub async fn signing_key(path: &str) -> Result<::web_push::PartialVapidSignatureBuilder> {
     let f = tokio::fs::File::open(path)
         .await
         .map_err(|_| "Web Push key unavailable")?;

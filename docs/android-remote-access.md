@@ -1,8 +1,8 @@
 # Android remote access
 
 Talìa uses the shared Homelab Access Gateway at `https://access.lelloman.com`
-and its source Kotlin client from `../homelab/access-gateway/client-kotlin`.
-Override the checkout with `HOMELAB_ACCESS_CLIENT_DIRECTORY` when building.
+and its Kotlin client, `it.lelloman.homelab:access-gateway-client` from Fucina's
+Maven registry (see [`android/README.md`](../android/README.md#build)).
 No system VPN, private CA import, or public Talìa web endpoint is needed.
 
 ## Setup and usage

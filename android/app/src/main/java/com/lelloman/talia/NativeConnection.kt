@@ -12,6 +12,8 @@ import kotlinx.coroutines.*
 import com.lelloman.talia.dashboard.compose.DashboardSession
 import com.lelloman.talia.dashboard.compose.DashboardTransport
 import org.json.JSONObject
+import kotlinx.coroutines.sync.withLock
+import org.unifiedpush.android.connector.UnifiedPush
 import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.net.HttpURLConnection
@@ -131,28 +133,73 @@ internal class NativeConnection @JvmOverloads constructor(
     private val vault = SessionVault(application)
     private var saved = vault.read() ?: JSONObject()
     var server by mutableStateOf(saved.optString("server", "https://talia.lan.lelloman.com")); private set
-    var notificationsMessage by mutableStateOf<String?>(null); private set
-    var notificationsEnabled by mutableStateOf(saved.has("notificationSubscription")); private set
+    private val push = TaliaNotifications.state(application)
+    private val pushSync = kotlinx.coroutines.sync.Mutex()
+    private var pushChecked = 0L
+    var notificationsMessage by mutableStateOf(push.value.message); private set
+    var notificationsEnabled by mutableStateOf(push.value.wanted); private set
     fun enableNotifications() = launch {
-        check(BuildConfig.STORE_CERTIFICATES.isNotBlank()) { "Store signing certificate missing from this build" }
-        val identity = call(server, "/native/session", saved.getString("token"), null).getString("subject")
-        val split = identity.lastIndexOf('#'); check(split > 0)
-        val client = TaliaNotifications.client(getApplication())
-        client.beginSession(identity.substring(0, split), identity.substring(split + 1))
-        val proof = client.enrollment()
-        val enrollment = call(server, "/native/notifications", saved.getString("token"), JSONObject().put("op", "enroll").put("proof", proof.getString("proof")))
-        val subscription = enrollment.getString("subscription_id")
-        client.confirm(subscription)
-        saved.put("notificationSubscription", subscription); vault.write(saved)
-        notificationsEnabled = true; notificationsMessage = "Notifications enabled through LelloStore."
+        val config = call(server, "/native/notifications", saved.getString("token"), JSONObject().put("op", "config"))
+        try { TaliaNotifications.register(getApplication(), config.getString("vapid")) }
+        catch (ignored: IllegalStateException) {
+            TaliaNotifications.update(getApplication()) { it.copy(message = "Install LelloStore, sign in and enable Shared notifications, then try again.") }
+        } catch (ignored: UnifiedPush.VapidNotValidException) {
+            TaliaNotifications.update(getApplication()) { it.copy(message = "This server's notification key is invalid.") }
+        }
+        pushChecked = System.currentTimeMillis()
     }
     fun disableNotifications() = launch {
-        TaliaNotifications.client(getApplication()).endSession()
-        notificationsEnabled = false
-        val id = saved.optString("notificationSubscription")
-        if (id.isNotEmpty()) call(server, "/native/notifications", saved.getString("token"), JSONObject().put("op", "disable").put("subscription_id", id))
-        saved.remove("notificationSubscription"); vault.write(saved)
-        notificationsMessage = "Notifications disabled."
+        val subscription = TaliaNotifications.unregister(getApplication())
+        TaliaNotifications.update(getApplication()) { it.copy(stale = subscription, message = "Notifications disabled.") }
+    }
+    /**
+     * Sends a recorded endpoint to the engine or withdraws a replaced one. With [check], also asks
+     * whether the engine still delivers to this device (a 404/410 or key rotation removes it) and
+     * registers again with the current key if not.
+     */
+    private fun syncNotifications(check: Boolean = false) = viewModelScope.launch {
+        pushSync.withLock {
+            val app = getApplication<Application>()
+            val token = saved.optString("token").ifEmpty { return@launch }
+            try {
+                val state = push.value
+                state.stale?.let { id ->
+                    try { call(server, "/native/notifications", token, JSONObject().put("op", "disable").put("subscription_id", id)) }
+                    catch (failure: ApiFailure) { if (failure.status == 401 || failure.status >= 500) throw failure }
+                    TaliaNotifications.update(app) { if (it.stale == id) it.copy(stale = null) else it }
+                }
+                val pending = state.pending
+                if (state.wanted && pending != null) {
+                    val body = JSONObject().put("op", "enroll").put("endpoint", pending.getString("endpoint"))
+                        .put("p256dh", pending.getString("p256dh")).put("auth", pending.getString("auth"))
+                        .putOpt("replaces", state.subscription)
+                    val id = call(server, "/native/notifications", token, body).getString("subscription_id")
+                    TaliaNotifications.update(app) {
+                        if (it.pending !== pending) it
+                        else it.copy(pending = null, subscription = id, message = "Notifications enabled through LelloStore.")
+                    }
+                } else if (check && state.wanted && state.subscription != null) {
+                    val config = call(server, "/native/notifications", token,
+                        JSONObject().put("op", "config").put("subscription_id", state.subscription))
+                    if (!config.optBoolean("active")) TaliaNotifications.register(app, config.getString("vapid"))
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                android.util.Log.w("TaliaConnection", "Notification sync failed: ${error.javaClass.name}")
+                when {
+                    error is ApiFailure && error.status == 401 -> { clear(); message = "Your session expired. Sign in again." }
+                    error is ApiFailure && error.status == 403 -> {
+                        val stale = TaliaNotifications.unregister(app)
+                        TaliaNotifications.update(app) { it.copy(stale = stale, message = "Notifications require administrator access.") }
+                    }
+                    error is ApiFailure && error.status == 400 -> {
+                        val stale = TaliaNotifications.unregister(app)
+                        TaliaNotifications.update(app) { it.copy(stale = stale, message = "Talìa's server rejected this device's push endpoint. Enable notifications again.") }
+                    }
+                    else -> TaliaNotifications.update(app) { it.copy(message = "Could not confirm notifications with Talìa. Retrying while the app is open.") }
+                }
+            }
+        }
     }
     fun openNotification(report: String, run: String) {
         // Opening a notification only selects a destination; normal APIs still authorize its content.
@@ -378,17 +425,21 @@ internal class NativeConnection @JvmOverloads constructor(
         name = identity.getString("name")
         overview = call(server, "/native/overview", saved.getString("token"), null)
         forbidden = false; message = null
+        val now = System.currentTimeMillis()
+        val check = now - pushChecked > 6 * 3600_000L
+        if (check) pushChecked = now
+        syncNotifications(check)
     }
     fun cancelSignIn() { operation?.cancel(); clear(); message = null }
     fun signOut() = launch {
-        TaliaNotifications.client(getApplication()).endSession()
+        // Logging out revokes the session; the engine then drops this device's subscription.
+        TaliaNotifications.unregister(getApplication())
         call(server, "/native/logout", saved.getString("token"), JSONObject())
         clear(); message = null
         if (request == null && gateway.enrolled) gateway.revoke()
     }
     private fun clear() {
-        TaliaNotifications.client(getApplication()).endSession()
-        notificationsEnabled = false; notificationsMessage = null
+        TaliaNotifications.unregister(getApplication())
         reportOperation?.cancel()
         reportDefinitions = null; reportHistory = org.json.JSONArray(); reportDetail = null; reportSchedule = null; scheduleMessage = null
         reportSelected = ""; reportRunSelected = ""; reportsNext = null; pendingReport = null; pendingSchedule = false; reportsMessage = null; reportsForbidden = false
@@ -396,5 +447,16 @@ internal class NativeConnection @JvmOverloads constructor(
         overview = null; name = "Not signed in"; forbidden = false
         alertModel = null
         chatModel = null; getApplication<Application>().getSharedPreferences("chats", Context.MODE_PRIVATE).edit().clear().apply()
+    }
+    // Last in the class body: collection starts immediately and may touch any property.
+    init {
+        viewModelScope.launch {
+            var previous: Pair<JSONObject?, String?>? = null
+            push.collect { state ->
+                notificationsEnabled = state.wanted; notificationsMessage = state.message
+                // The push service records endpoint changes; the signed-in app reports them.
+                if (previous != state.pending to state.stale) { previous = state.pending to state.stale; syncNotifications() }
+            }
+        }
     }
 }

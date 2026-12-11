@@ -14,6 +14,15 @@ pluginManagement {
         }
     }
 }
+// A blank token or a missing token file falls through to the next source.
+def fucinaMavenToken() {
+    def token = providers.environmentVariable('FUCINA_MAVEN_TOKEN').orNull
+    if (token?.trim()) return token
+    def tokenFile = providers.environmentVariable('FUCINA_MAVEN_TOKEN_FILE').orNull
+    if (tokenFile && new File(tokenFile).isFile()) return new File(tokenFile).text.trim()
+    def defaultFile = new File(System.getProperty('user.home'), '.config/fucina/lellodesign-maven-consume.token')
+    return defaultFile.isFile() ? defaultFile.text.trim() : null
+}
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -22,7 +31,25 @@ dependencyResolutionManagement {
             url = uri('https://jitpack.io')
             content { includeGroup('com.github.lelloman.paravoid-android') }
         }
-        maven { url = uri(System.getenv("LELLOSTORE_NOTIFICATION_REPOSITORY") ?: "../../lellostore/android/build/notification-repository") }
+        // LelloDesign and the homelab access gateway client come from Fucina's private Maven
+        // registry. The consumer token comes from FUCINA_MAVEN_TOKEN, else the file named by
+        // FUCINA_MAVEN_TOKEN_FILE, else ~/.config/fucina/lellodesign-maven-consume.token.
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'FucinaLelloDesign'
+                    url = uri('https://fucina.homelab/api/packages/lelloman/maven')
+                    credentials {
+                        username = 'lelloman'
+                        password = fucinaMavenToken()
+                    }
+                }
+            }
+            filter {
+                includeModule('com.lelloman', 'lellodesign-compose')
+                includeGroup('it.lelloman.homelab')
+            }
+        }
     }
 }
 rootProject.name = 'Talia'
@@ -30,10 +57,3 @@ include ':app'
 // Shared dashboard runtime and LelloDesign renderer, also usable by other Talìa clients.
 include ':dashboard-compose'
 project(':dashboard-compose').projectDir = file('../dashboard/compose')
-includeBuild(System.getenv('LELLODESIGN_COMPOSE_DIRECTORY') ?: '../../lellodesign/packages/compose') {
-    dependencySubstitution {
-        substitute module('com.lelloman:lellodesign-compose') using project(':lellodesign')
-    }
-}
-
-includeBuild(System.getenv('HOMELAB_ACCESS_CLIENT_DIRECTORY') ?: '../../homelab/access-gateway/client-kotlin')

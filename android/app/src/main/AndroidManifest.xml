@@ -6,7 +6,10 @@
     <application android:label="Talìa" android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Talia" android:allowBackup="false" android:usesCleartextTraffic="false">
-        <service android:name=".TaliaNotificationReceiver" android:exported="true" />
+        <!-- UnifiedPush events from the connector's receiver; LelloStore is the preferred distributor. -->
+        <service android:name=".TaliaPushService" android:exported="false">
+            <intent-filter><action android:name="org.unifiedpush.android.connector.PUSH_EVENT" /></intent-filter>
+        </service>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
