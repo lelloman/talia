@@ -14,7 +14,7 @@ if (git('rev-parse', '--is-shallow-repository') == 'true') throw new GradleExcep
 def commitCount = git('rev-list', '--count', 'HEAD').toInteger()
 def appVersion = "${providers.gradleProperty('taliaVersionMajor').get()}.${providers.gradleProperty('taliaVersionMinor').get()}.${commitCount}"
 def newShell = providers.gradleProperty('paravoidNewShell').map { it.toBoolean() }.getOrElse(false)
-def baselinePath = providers.gradleProperty('paravoidBaselineDirectory').getOrElse('../paravoid-baselines/apk-8')
+def baselinePath = providers.gradleProperty('paravoidBaselineDirectory').getOrElse('../paravoid-baselines/apk-9')
 // The shell contract pins the manifest versionName, so payload builds keep the accepted shell's
 // value; a new shell generation takes the current app version.
 def acceptedVersionName = {
