@@ -59,7 +59,7 @@ impl Store {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(err)?;
-        if version > 23 {
+        if version > 24 {
             return Err("database schema newer than engine".into());
         }
         if version == 0 {
@@ -213,6 +213,14 @@ PRAGMA user_version=3;").map_err(err)?;
             let tx = conn.transaction().map_err(err)?;
             tx.execute_batch(include_str!("../migrations/023_monitoring_run_latest.sql"))
                 .map_err(err)?;
+            tx.commit().map_err(err)?;
+        }
+        if version < 24 {
+            let tx = conn.transaction().map_err(err)?;
+            tx.execute_batch(include_str!(
+                "../migrations/024_unifiedpush_notifications.sql"
+            ))
+            .map_err(err)?;
             tx.commit().map_err(err)?;
         }
         Ok(Self { conn })

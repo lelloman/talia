@@ -31,6 +31,7 @@ impl Service {
                         .await
                 }
                 Some("disable") => worker.disable(subject, args).await,
+                Some("config") => worker.config(subject, args).await,
                 _ => Err("invalid_input".into()),
             };
         }

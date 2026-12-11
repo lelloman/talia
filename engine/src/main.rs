@@ -676,6 +676,10 @@ async fn native_notifications(
     let status = match value["error"].as_str() {
         Some("forbidden") => axum::http::StatusCode::FORBIDDEN,
         Some("unauthenticated") => axum::http::StatusCode::UNAUTHORIZED,
+        // A rejected endpoint or key: the device must register again rather than retry.
+        Some(e) if e.starts_with("invalid") || e == "too many notification devices" => {
+            axum::http::StatusCode::BAD_REQUEST
+        }
         Some(_) => axum::http::StatusCode::SERVICE_UNAVAILABLE,
         None => axum::http::StatusCode::OK,
     };
@@ -877,7 +881,8 @@ async fn run(args: Vec<String>) -> Result<()> {
         watches.clone(),
     );
     let deployment = deployment::Deployment::load().await?;
-    let notifications = store_notifications::Worker::load(engine.clone(), deployment.clone())?;
+    let notifications =
+        store_notifications::Worker::load(engine.clone(), deployment.clone()).await?;
     let service = Service {
         notifications,
         live: talia_engine::mcp_live::Live::new(engine.clone(), agent_engine.clone()),
@@ -944,7 +949,7 @@ async fn run(args: Vec<String>) -> Result<()> {
     loop {
       match notifications.tick().await {
         Ok(())=>delay=5,
-        Err(error)=>{eprintln!("Store notification worker: {error}");delay=(delay*2).min(120);}
+        Err(error)=>{eprintln!("Native notification worker: {error}");delay=(delay*2).min(120);}
       }
       tokio::time::sleep(Duration::from_secs(delay)).await;
     }
