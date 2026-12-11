@@ -449,7 +449,7 @@ with contract `3cf40ec0…b0ea` and shell `versionName` 0.3.201. `versionCode` a
 payload are the release commit count. Release builds need `LELLOSTORE_SIGNING_CERTIFICATES` set
 to the Store pin, as in APK 7.
 
-## UnifiedPush notifications (APK 9, not yet built)
+## UnifiedPush notifications (APK 9)
 
 LelloStore replaced its custom push API and Binder SDK with a UnifiedPush distributor,
 so `com.lelloman.store:notification-client` no longer exists and the app stopped building.
@@ -460,6 +460,7 @@ is no longer used: the connector does not pin the distributor.
 The connector adds a receiver, an exported service and an Activity to the manifest, and
 `TaliaPushService` replaces `TaliaNotificationReceiver`. That changes the installed shell
 contract: this needs a new shell generation (APK 9) built with `-PparavoidNewShell=true`,
-whose reviewed baseline goes into `paravoid-baselines/apk-9` and becomes the default
-`baselineDirectory`. Payload builds against APK 8 fail the compatibility check until then.
+whose baseline is `paravoid-baselines/apk-9` (contract `51dac160…e024`, shell
+`versionName` 0.3.243) and is now the default `baselineDirectory`. Payloads for APK 8
+shells cannot be built from this revision onward.
 LelloDesign Compose moved from a sibling 0.3.0 checkout to the published 0.5.0 at the same time.
