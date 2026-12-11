@@ -36,9 +36,7 @@ android {
         versionCode commitCount
         versionName appVersion
         buildConfigField 'String', 'APP_VERSION', '"' + appVersion + '"'
-        def storePins = System.getenv('LELLOSTORE_SIGNING_CERTIFICATES') ?: ''
-        if (storePins && !(storePins ==~ /[0-9a-f]{64}(,[0-9a-f]{64})*/)) throw new GradleException('Invalid Store certificate pins')
-        buildConfigField 'String', 'STORE_CERTIFICATES', '"' + storePins + '"'
+        // Preferred UnifiedPush distributor for native notifications.
         buildConfigField 'String', 'STORE_PACKAGE', '"com.lelloman.store"'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
@@ -99,12 +97,15 @@ paravoid {
     }
 }
 dependencies {
-    implementation 'com.lelloman.store:notification-client:0.1.0'
+    implementation 'org.unifiedpush.android:connector:3.3.5'
     implementation 'it.lelloman.homelab:access-gateway-client:1.0.0'
+    testImplementation 'junit:junit:4.13.2'
+    // Real org.json for JVM unit tests; Android's copy is a stub there.
+    testImplementation 'org.json:json:20250517'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'
     implementation "com.github.lelloman.paravoid-android:paravoid-runtime:${paravoidVersion}"
-    implementation 'com.lelloman:lellodesign-compose:0.3.0-local'
+    implementation 'com.lelloman:lellodesign-compose:0.5.0'
     implementation project(':dashboard-compose')
     implementation 'androidx.activity:activity-compose:1.11.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.4'

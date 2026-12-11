@@ -14,18 +14,21 @@ The gateway integration and new shell onboarding are documented in
 
 ## Build
 
-Requirements: JDK 17, Android SDK 36 with build-tools 36.1.0, Android API 30+ device and a
-sibling `../../lellodesign/packages/compose` checkout (override with
-`LELLODESIGN_COMPOSE_DIRECTORY`, absolute path recommended). Paravoid is not a
-local checkout: `paravoidVersion` in `gradle.properties` pins a
+Requirements: JDK 17, Android SDK 36 with build-tools 36.1.0 and an Android API 30+ device.
+No sibling checkout is needed. LelloDesign Compose (`com.lelloman:lellodesign-compose`) and
+the homelab access gateway client (`it.lelloman.homelab:access-gateway-client`) come from
+Fucina's private Maven registry, `https://fucina.homelab/api/packages/lelloman/maven`.
+The consumer token is read from `FUCINA_MAVEN_TOKEN`, else the file named by
+`FUCINA_MAVEN_TOKEN_FILE`, else `~/.config/fucina/lellodesign-maven-consume.token`.
+Paravoid is not a local checkout either: `paravoidVersion` in `gradle.properties` pins a
 `github.com/lelloman/paravoid-android` commit, resolved from JitPack as
 `com.github.lelloman.paravoid-android:*`. To move to a newer Paravoid, change that
-commit, read its `CHANGELOG.md` entries and rebuild against the shell baseline. The app consumes
-LelloDesign through Gradle composite substitution, not copied Compose components.
+commit, read its `CHANGELOG.md` entries and rebuild against the shell baseline.
+Notifications use the official UnifiedPush connector from Maven Central.
 
 ```sh
 export ANDROID_HOME="$HOME/Android/Sdk"
-./gradlew :app:assembleNormalDebug
+./gradlew :app:assembleNormalDebug :app:testNormalDebugUnitTest
 ../scripts/publish-android-to-lellostore.sh --build-only
 ../scripts/publish-android-to-lellostore.sh --dry-run --json
 ```
@@ -445,3 +448,18 @@ Runtime changes need a new shell generation. The new baseline is `paravoid-basel
 with contract `3cf40ec0…b0ea` and shell `versionName` 0.3.201. `versionCode` and the embedded
 payload are the release commit count. Release builds need `LELLOSTORE_SIGNING_CERTIFICATES` set
 to the Store pin, as in APK 7.
+
+## UnifiedPush notifications (APK 9, not yet built)
+
+LelloStore replaced its custom push API and Binder SDK with a UnifiedPush distributor,
+so `com.lelloman.store:notification-client` no longer exists and the app stopped building.
+Notifications now use the official UnifiedPush connector 3.3.5 with the engine's VAPID
+key; see [native notifications](../docs/store-notifications.md). `LELLOSTORE_SIGNING_CERTIFICATES`
+is no longer used: the connector does not pin the distributor.
+
+The connector adds a receiver, an exported service and an Activity to the manifest, and
+`TaliaPushService` replaces `TaliaNotificationReceiver`. That changes the installed shell
+contract: this needs a new shell generation (APK 9) built with `-PparavoidNewShell=true`,
+whose reviewed baseline goes into `paravoid-baselines/apk-9` and becomes the default
+`baselineDirectory`. Payload builds against APK 8 fail the compatibility check until then.
+LelloDesign Compose moved from a sibling 0.3.0 checkout to the published 0.5.0 at the same time.

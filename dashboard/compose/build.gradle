@@ -33,6 +33,6 @@ android {
 }
 tasks.named('preBuild') { dependsOn(buildRuntime, copyScripts) }
 dependencies {
-    implementation 'com.lelloman:lellodesign-compose:0.3.0-local'
+    implementation 'com.lelloman:lellodesign-compose:0.5.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.4'
 }
