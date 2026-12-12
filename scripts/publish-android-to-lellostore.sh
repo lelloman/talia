@@ -65,12 +65,8 @@ else
     [[ -z "$package$contract" ]] || fail '--package-name and --contract-id are only valid with --payload.'
 fi
 if [[ "$build_only" == false ]]; then
-    PUBLISHER="${LELLOSTORE_PUBLISHER:-}"
-    if [[ -z "$PUBLISHER" && -x "$REPOSITORY_DIR/../lellostore/scripts/publish-to-lellostore.py" ]]; then
-        PUBLISHER="$REPOSITORY_DIR/../lellostore/scripts/publish-to-lellostore.py"
-    fi
-    PUBLISHER="${PUBLISHER:-$HOME/lelloprojects/lellostore/scripts/publish-to-lellostore.py}"
-    [[ -x "$PUBLISHER" ]] || fail 'Set LELLOSTORE_PUBLISHER to the executable shared LelloStore publisher.'
+    PUBLISHER="${LELLOSTORE_PUBLISHER:-$(command -v publish-to-lellostore || true)}"
+    [[ -n "$PUBLISHER" && -x "$PUBLISHER" ]] || fail 'Install the shared LelloStore publisher (lellostore scripts/install-publisher.sh) or set LELLOSTORE_PUBLISHER to it.'
 fi
 if [[ -n "$payload" ]]; then
     exec "$PUBLISHER" upload-vpk "$package" "$contract" "$payload" "${forward[@]}"
