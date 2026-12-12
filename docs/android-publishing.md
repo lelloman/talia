@@ -55,9 +55,8 @@ result using `--payload`. APK and VPK signing keys are separate and private.
 
 ## Publisher configuration
 
-Resolution order: `LELLOSTORE_PUBLISHER`, sibling
-`../lellostore/scripts/publish-to-lellostore.py`, then
-`$HOME/lelloprojects/lellostore/scripts/publish-to-lellostore.py`.
+Resolution order: `LELLOSTORE_PUBLISHER`, then the `publish-to-lellostore` command
+on PATH, installed with LelloStore's `scripts/install-publisher.sh`.
 Defaults follow Accordomi: `https://store.lelloman.com`, issuer
 `https://auth.lelloman.com`, and the shared public OIDC client ID. Override using
 `LELLOSTORE_URL`, `LELLOSTORE_OIDC_ISSUER`, `LELLOSTORE_CLIENT_ID` or publisher CLI
