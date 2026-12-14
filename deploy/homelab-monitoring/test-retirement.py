@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Fixture check for the LogErrorBurst retirement helper; never touches Talia."""
+"""Fixture check for the rule retirement helper; never touches Talia."""
 import copy
 import importlib.util
 import pathlib
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location('retire_logerrorburst',
-                                              HERE / 'retire-logerrorburst.py')
+spec = importlib.util.spec_from_file_location('retire_rule', HERE / 'retire-rule.py')
 retire = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(retire)
+RULE = retire.Rule('LogErrorBurst', 'talia_health_log_errors_1h')
 
 
 class Fixture:
-    def __init__(self, metric=retire.METRIC):
+    def __init__(self, metric=RULE.metric):
         self.revision = 7
         self.writes = []
         self.config = {
@@ -23,15 +23,15 @@ class Fixture:
             'bindings': [
                 {'id': ident, 'version': 1, 'policy': 'infra-warning',
                  'key': ident, 'params': {'name': 'LogErrorBurst'},
-                 'inputs': {'result': retire.COLLECTOR}, 'labels': {},
+                 'inputs': {'result': RULE.collector}, 'labels': {},
                  'every_ms': 15000, 'enabled': True}
-                for ident in retire.BINDINGS
+                for ident in RULE.bindings
             ],
         }
         self.catalog = {
-            ('variable', retire.COLLECTOR): {'id': retire.COLLECTOR},
-            ('monitor_instance', retire.COLLECTOR): {
-                'id': retire.COLLECTOR,
+            ('variable', RULE.collector): {'id': RULE.collector},
+            ('monitor_instance', RULE.collector): {
+                'id': RULE.collector,
                 'params': {'query': metric},
             },
             ('monitor_instance', 'infra-ServiceDown'): {
@@ -85,36 +85,36 @@ def enabled(fixture):
     return [b['id'] for b in fixture.config['bindings'] if b['enabled']]
 
 
-with tempfile.TemporaryDirectory(prefix='retire-logerrorburst-') as temp:
+with tempfile.TemporaryDirectory(prefix='retire-rule-') as temp:
     temp = pathlib.Path(temp)
     fixture = Fixture()
-    retire.run(fixture, temp / 'preview', False)
-    assert enabled(fixture) == list(retire.BINDINGS), 'preview must not write'
-    assert ('monitor_instance', retire.COLLECTOR) in fixture.catalog
+    retire.run(fixture, RULE, temp / 'preview', False)
+    assert enabled(fixture) == list(RULE.bindings), 'preview must not write'
+    assert ('monitor_instance', RULE.collector) in fixture.catalog
     assert not fixture.writes, 'preview must not call a write tool'
 
-    retire.run(fixture, temp / 'apply', True)
+    retire.run(fixture, RULE, temp / 'apply', True)
     assert not enabled(fixture), 'bindings must be disabled'
     assert all(b['version'] == 2 for b in fixture.config['bindings'])
-    assert ('variable', retire.COLLECTOR) not in fixture.catalog
-    assert ('monitor_instance', retire.COLLECTOR) not in fixture.catalog
+    assert ('variable', RULE.collector) not in fixture.catalog
+    assert ('monitor_instance', RULE.collector) not in fixture.catalog
     assert ('monitor_instance', 'infra-ServiceDown') in fixture.catalog
     assert fixture.writes == ['alerts_binding_save', 'alerts_binding_save',
                               'definitions_save'], fixture.writes
 
     writes = list(fixture.writes)
-    retire.run(fixture, temp / 'repeat', True)
+    retire.run(fixture, RULE, temp / 'repeat', True)
     assert fixture.writes == writes, 'repeat apply must be a no-op'
     assert not enabled(fixture)
 
     unsafe = Fixture(metric='some_other_metric')
     try:
-        retire.run(unsafe, temp / 'unsafe', True)
+        retire.run(unsafe, RULE, temp / 'unsafe', True)
     except RuntimeError as error:
         assert 'refusing to delete' in str(error)
     else:
         raise AssertionError('mismatched collector must be refused')
-    assert enabled(unsafe) == list(retire.BINDINGS), 'guard must not disable first'
-    assert ('monitor_instance', retire.COLLECTOR) in unsafe.catalog
+    assert enabled(unsafe) == list(RULE.bindings), 'guard must not disable first'
+    assert ('monitor_instance', RULE.collector) in unsafe.catalog
 
-print('LogErrorBurst retirement checks passed: preview, apply, readback, repeat and guard.')
+print('Rule retirement checks passed: preview, apply, readback, repeat and guard.')

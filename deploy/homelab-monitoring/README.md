@@ -49,16 +49,24 @@ longer exports `talia_health_log_errors_1h`. `LogErrorBurst` was removed from
 bindings and collector with the guarded helper:
 
 ```sh
-python3 deploy/homelab-monitoring/retire-logerrorburst.py --backup /private/log-error-preview
-python3 deploy/homelab-monitoring/retire-logerrorburst.py --backup /private/log-error-applied --apply
+python3 deploy/homelab-monitoring/retire-rule.py --rule LogErrorBurst \
+  --metric talia_health_log_errors_1h --backup /private/log-error-preview
+python3 deploy/homelab-monitoring/retire-rule.py --rule LogErrorBurst \
+  --metric talia_health_log_errors_1h --backup /private/log-error-applied --apply
 ```
 
-The helper disables `infra-LogErrorBurst` and `infra-LogErrorBurst-input`, reads
-them back as disabled, then deletes only the `infra-LogErrorBurst` variable and
-collector after checking its query still names the retired metric. It saves the
-original configuration and requests, reads the deleted keys back as absent, and
-is safe to rerun. `python3 deploy/homelab-monitoring/test-retirement.py` checks
-the preview, apply, repeat and mismatched-collector paths against a local fixture.
+The helper disables `infra-<rule>` and `infra-<rule>-input`, reads them back as
+disabled, then deletes only the `infra-<rule>` variable and collector after
+checking its query still names the given metric. It saves the original
+configuration and requests, reads the deleted keys back as absent, and is safe
+to rerun. `python3 deploy/homelab-monitoring/test-retirement.py` checks the
+preview, apply, repeat and mismatched-collector paths against a local fixture.
+
+farlab's ScT T7 mirror was removed on 2026-12-14 (the T7 holds only ScT's
+PostgreSQL catalog, not backup content). `FarlabSctMirrorFailed` and
+`FarlabSctMirrorStale` were removed from `rules.json` and retired the same way,
+with `--metric farlab_sct_mirror_last_ok` and
+`--metric farlab_sct_mirror_last_complete_timestamp_seconds`.
 
 The publisher preserves existing live overrides on redeployment; update binding
 parameters explicitly to apply changed defaults.
