@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Preview/apply retirement of the live LogErrorBurst bindings and collector.
+"""Preview/apply retirement of one removed rule's live bindings and collector.
 
 The publisher only creates or preserves definitions for current rules, so
 removing a rule from rules.json leaves its live bindings and collector behind.
-This helper disables those two exact bindings, verifies they are inactive, then
-deletes the collector variable and monitor instance. It refuses to delete a
-collector that does not contain the retired metric and reads every change back.
+This helper disables the rule's two bindings (infra-<rule>, infra-<rule>-input),
+verifies they are inactive, then deletes its collector variable and monitor
+instance (infra-<rule>). It refuses to delete a collector whose query does not
+contain the given metric and reads every change back.
 """
 import argparse
 import json
@@ -14,13 +15,17 @@ import uuid
 
 from deploy import MCP
 
-BINDINGS = ('infra-LogErrorBurst', 'infra-LogErrorBurst-input')
-COLLECTOR = 'infra-LogErrorBurst'
-METRIC = 'talia_health_log_errors_1h'
-KEYS = (
-    {'kind': 'variable', 'id': COLLECTOR},
-    {'kind': 'monitor_instance', 'id': COLLECTOR},
-)
+
+
+class Rule:
+    def __init__(self, name, metric):
+        self.name, self.metric = name, metric
+        self.collector = f'infra-{name}'
+        self.bindings = (self.collector, f'{self.collector}-input')
+        self.keys = (
+            {'kind': 'variable', 'id': self.collector},
+            {'kind': 'monitor_instance', 'id': self.collector},
+        )
 
 
 def save(directory, name, value):
@@ -46,14 +51,14 @@ def catalog_keys(client):
     return revision, keys
 
 
-def run(client, backup, apply):
+def run(client, rule, backup, apply):
     backup.mkdir(parents=True, exist_ok=False, mode=0o700)
     config = client.tool('alerts_config', {})
     save(backup, 'alerts-before.json', config)
 
     bindings = {binding['id']: binding for binding in config['bindings']}
     disable = []
-    for ident in BINDINGS:
+    for ident in rule.bindings:
         binding = bindings.get(ident)
         if binding is None:
             print(f'{ident}: not present', flush=True)
@@ -63,27 +68,27 @@ def run(client, backup, apply):
             disable.append(binding)
 
     revision, keys = catalog_keys(client)
-    present = [key for key in KEYS if key in keys]
+    present = [key for key in rule.keys if key in keys]
     records = client.tool('definitions_read', {'keys': present})['records'] if present else []
     save(backup, 'definitions-before.json', records)
     monitor = next(
         (record for record in records if record['key']['kind'] == 'monitor_instance'),
         None,
     )
-    if monitor is not None and METRIC not in json.dumps(monitor['document']):
+    if monitor is not None and rule.metric not in json.dumps(monitor['document']):
         raise RuntimeError(
-            f'{COLLECTOR} collector does not contain {METRIC}; refusing to delete'
+            f'{rule.collector} collector does not contain {rule.metric}; refusing to delete'
         )
     if present:
-        print(f'{COLLECTOR}: collector keys present: '
+        print(f'{rule.collector}: collector keys present: '
               + ', '.join(key['kind'] for key in present), flush=True)
     else:
-        print(f'{COLLECTOR}: collector already absent', flush=True)
+        print(f'{rule.collector}: collector already absent', flush=True)
 
     for binding in disable:
         print(f'{binding["id"]}: would disable version {binding["version"]}', flush=True)
     if present:
-        print(f'{COLLECTOR}: would delete {len(present)} collector definitions', flush=True)
+        print(f'{rule.collector}: would delete {len(present)} collector definitions', flush=True)
     if not apply:
         return
 
@@ -92,7 +97,7 @@ def run(client, backup, apply):
         request = {
             'binding': disabled,
             'expected': binding['version'],
-            'requestId': 'retire-logerrorburst-' + uuid.uuid4().hex,
+            'requestId': f'retire-{rule.name}-' + uuid.uuid4().hex,
         }
         save(backup, request['requestId'] + '.json',
              {'name': 'alerts_binding_save', 'arguments': request})
@@ -102,7 +107,7 @@ def run(client, backup, apply):
     after = client.tool('alerts_config', {})
     save(backup, 'alerts-after.json', after)
     remaining = {binding['id']: binding for binding in after['bindings']}
-    for ident in BINDINGS:
+    for ident in rule.bindings:
         binding = remaining.get(ident)
         if binding is not None and binding['enabled']:
             raise RuntimeError(f'{ident} is still enabled after cleanup')
@@ -118,24 +123,27 @@ def run(client, backup, apply):
         if not valid['valid']:
             raise RuntimeError(valid)
         request = {'changeSet': change_set,
-                   'requestId': 'retire-logerrorburst-' + uuid.uuid4().hex}
+                   'requestId': f'retire-{rule.name}-' + uuid.uuid4().hex}
         save(backup, request['requestId'] + '.json',
              {'name': 'definitions_save', 'arguments': request})
         client.tool('definitions_save', request)
         _, keys = catalog_keys(client)
         if any(key in keys for key in present):
             raise RuntimeError('Collector definitions still present after cleanup')
-        print(f'{COLLECTOR}: collector deleted and read back as absent', flush=True)
+        print(f'{rule.collector}: collector deleted and read back as absent', flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rule', required=True, help='the removed rule, e.g. LogErrorBurst')
+    parser.add_argument('--metric', required=True,
+                        help="a metric the rule's live collector query must contain")
     parser.add_argument('--backup', type=pathlib.Path, required=True)
     parser.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     client = MCP()
     try:
-        run(client, args.backup, args.apply)
+        run(client, Rule(args.rule, args.metric), args.backup, args.apply)
     finally:
         client.close()
 
