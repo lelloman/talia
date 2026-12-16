@@ -2,7 +2,6 @@ package com.lelloman.talia.dashboard.compose
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,11 +13,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lelloman.lellodesign.LelloTextStyles
 import com.lelloman.lellodesign.LocalLelloPalette
 import org.json.JSONObject
 
@@ -40,7 +39,7 @@ internal fun DashboardChart(p: JSONObject, modifier: Modifier) {
     val unit = p.optString("unit")
     val threshold = p.optDouble("threshold").takeIf { p.has("threshold") && it in min..max }
     val label = p.optString("label")
-    val labelStyle = TextStyle(fontSize = 11.sp, color = palette["text-secondary"])
+    val labelStyle = LelloTextStyles.timestamp.copy(fontSize = 12.sp, lineHeight = 16.sp, color = palette["text-muted"])
     val primary = palette["primary"]; val warning = palette["warning"]; val grid = palette["border-subtle"]; val surface = palette["surface"]
     val description = buildString {
         append(label)
@@ -63,7 +62,7 @@ internal fun DashboardChart(p: JSONObject, modifier: Modifier) {
             if (fixed) {
                 for (i in 0..4) {
                     val v = min + span * i / 4; val at = y(v)
-                    drawLine(grid, Offset(x0, at), Offset(x1, at), 1.dp.toPx(), pathEffect = if (i > 0) PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())) else null)
+                    drawLine(grid, Offset(x0, at), Offset(x1, at), 1.dp.toPx())
                     val text = measurer.measure(axis(v), labelStyle)
                     drawText(text, topLeft = Offset(x0 - 6.dp.toPx() - text.size.width, at - text.size.height / 2f))
                 }
@@ -74,11 +73,10 @@ internal fun DashboardChart(p: JSONObject, modifier: Modifier) {
             val runs = mutableListOf<MutableList<Offset>>(); var run: MutableList<Offset>? = null
             values.forEachIndexed { i, v -> if (v == null) run = null else { if (run == null) run = mutableListOf<Offset>().also(runs::add); run!!.add(Offset(x(i), y(v))) } }
             val line = Path().apply { runs.forEach { r -> r.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } } }
-            val fill = Brush.verticalGradient(listOf(primary.copy(alpha = 0.28f), primary.copy(alpha = 0f)), startY = y0, endY = y1)
             runs.filter { it.size > 1 }.forEach { r ->
-                drawPath(Path().apply { moveTo(r.first().x, y1); r.forEach { lineTo(it.x, it.y) }; lineTo(r.last().x, y1); close() }, fill)
+                drawPath(Path().apply { moveTo(r.first().x, y1); r.forEach { lineTo(it.x, it.y) }; lineTo(r.last().x, y1); close() }, primary.copy(alpha = 0.14f))
             }
-            val stroke = Stroke(1.75.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             drawPath(line, primary, style = stroke)
             threshold?.let { t ->
                 val at = y(t)
@@ -105,7 +103,7 @@ internal fun DashboardChart(p: JSONObject, modifier: Modifier) {
                 drawCircle(surface, 5.5.dp.toPx(), end); drawCircle(color, 3.5.dp.toPx(), end)
             }
         }
-        Text(label + if (finite.isEmpty()) " · No samples" else "", style = MaterialTheme.typography.bodySmall, color = palette["text-secondary"])
+        Text(label + if (finite.isEmpty()) " · No samples" else "", style = LelloTextStyles.caption, color = palette["text-secondary"])
         if (peakArray != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 for ((name, color) in listOf(primaryLabel to primary, secondaryLabel to warning)) {
@@ -113,7 +111,7 @@ internal fun DashboardChart(p: JSONObject, modifier: Modifier) {
                         Canvas(Modifier.width(24.dp).height(2.dp)) {
                             drawLine(color, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height, cap = StrokeCap.Round)
                         }
-                        Text(name, style = MaterialTheme.typography.bodySmall, color = palette["text-secondary"])
+                        Text(name, style = LelloTextStyles.caption, color = palette["text-secondary"])
                     }
                 }
             }
