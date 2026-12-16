@@ -14,8 +14,10 @@ Talìa Android includes it as `:dashboard-compose`.
   TaliaValue-encoded until decoded inside the guest. The host supplies a
   `DashboardTransport`; credentials never enter QuickJS.
 - `DashboardContent` renders a resolved contract v1 tree. Presentation roles match
-  the web dashboard: card titles, status badges, metric type scale, card rows,
-  meters and charts with area fill, threshold highlight and latest marker.
+  the web dashboard: card titles, statuses as a dot and a word, large Inter figures,
+  card rows, meters and charts with a flat area fill, threshold highlight and latest
+  marker. Cards, buttons and segmented controls use LelloDesign Compose, at the same
+  version as the Android app.
 
 `node dashboard/compose/fixture.mjs` regenerates the Android device-test fixture
 from the host dashboard catalog sources.
