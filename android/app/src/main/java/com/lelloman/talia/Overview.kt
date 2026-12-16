@@ -1,22 +1,24 @@
 package com.lelloman.talia
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.lelloman.lellodesign.*
 import org.json.JSONObject
 import java.time.Instant
@@ -31,16 +33,22 @@ internal fun Muted(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** A titled group of settings on one panel, no wider than a focused task. */
 @Composable
-internal fun StatusLabel(label: String, tone: LelloTone) {
-    val palette = LocalLelloPalette.current
-    val key = tone.name.lowercase(java.util.Locale.ROOT)
-    Surface(shape = MaterialTheme.shapes.small, color = palette["$key-container"], contentColor = palette["on-$key-container"]) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(6.dp).background(LocalContentColor.current, CircleShape))
-            Text(label, style = MaterialTheme.typography.labelMedium)
-        }
+internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) = LelloSettingsSection(title, Modifier.widthIn(max = 640.dp)) {
+    LelloCard(Modifier.fillMaxWidth(), content)
+}
+
+/** Name at the start, status at the end; stacked when large text leaves no room for both. */
+@Composable
+internal fun NameAndStatus(name: String, status: @Composable () -> Unit) {
+    val title = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+    if (LocalDensity.current.fontScale > 1.2f) {
+        Text(name, style = title)
+        status()
+    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(name, Modifier.weight(1f), style = title)
+        status()
     }
 }
 
@@ -48,7 +56,7 @@ internal fun StatusLabel(label: String, tone: LelloTone) {
 internal fun ConnectionPanel(connection: NativeConnection, openBrowser: (String) -> Unit) {
     var address by rememberSaveable(connection.server) { mutableStateOf(connection.server) }
     var editServer by rememberSaveable { mutableStateOf(connection.server != HomelabGateway.HOME) }
-    LelloSettingsSection(if (connection.signedIn) "Account" else "Connect to Talìa") {
+    SettingsGroup(if (connection.signedIn) "Account" else "Connect to Talìa") {
         if (connection.gateway.pending || connection.pending) {
             LelloAlert("Finish signing in", tone = LelloTone.Info, modifier = Modifier.fillMaxWidth()) {
                 Text(if (connection.gateway.pending) "Authorize remote access in your browser. Talìa will continue when you return." else "Complete sign-in in your browser, then return to Talìa.")
@@ -60,57 +68,57 @@ internal fun ConnectionPanel(connection: NativeConnection, openBrowser: (String)
         } else if (connection.signedIn) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LelloAvatar(connection.name)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(connection.name, style = MaterialTheme.typography.titleMedium)
                     Muted("Signed in with LelloAuth")
                 }
             }
-            LelloTextButton(connection::signOut, enabled = !connection.busy) { Text("Sign out", color = MaterialTheme.colorScheme.error) }
+            LelloOutlinedButton(connection::signOut, enabled = !connection.busy) { Text("Sign out") }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Muted("Your services and reports, together. Sign in on home Wi-Fi to get started.")
                 if (editServer) {
-                    LelloTextField(address, { address = it }, { Text("Server address") }, modifier = Modifier.fillMaxWidth(),
+                    LelloTextField(address, { address = it }, { Text("Server address") }, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
                         enabled = !connection.busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 } else {
-                    Text(if (address == HomelabGateway.HOME) "Home server" else "Server", style = MaterialTheme.typography.titleSmall)
-                    Muted(address)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (address == HomelabGateway.HOME) "Home server" else "Server", style = MaterialTheme.typography.titleMedium)
+                        Muted(address)
+                    }
                 }
-                LelloButton({ connection.signIn(address, openBrowser) }, enabled = !connection.busy, modifier = Modifier.fillMaxWidth()) {
+                LelloButton({ connection.signIn(address, openBrowser) }, enabled = !connection.busy, modifier = if (wideLayout()) Modifier else Modifier.fillMaxWidth()) {
                     Text("Sign in with LelloAuth")
                 }
-                LelloTextButton({ editServer = !editServer }, enabled = !connection.busy) { Text(if (editServer) "Hide server address" else "Change server") }
+                LelloTextButton({ editServer = !editServer }, if (wideLayout()) Modifier.alignTextButton() else Modifier.align(Alignment.CenterHorizontally), enabled = !connection.busy) { Text(if (editServer) "Hide server address" else "Change server") }
             }
         }
         connection.message?.let { LelloAlert("Connection needs attention", tone = LelloTone.Warning, modifier = Modifier.fillMaxWidth()) { Text(it) } }
-        if (connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        // A signed-in app refreshes in the background; only the sign-in steps need visible progress.
+        if (connection.busy && !connection.signedIn) LelloLoader("Connecting…")
     }
 }
 
 @Composable
 internal fun ConnectionSettings(connection: NativeConnection, openBrowser: (String) -> Unit) {
     if (!connection.signedIn && !connection.gateway.enrolled) return
-    LelloSettingsSection("Connection") {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SettingsGroup("Connection") {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(if (connection.server == HomelabGateway.HOME) "Home server" else "Server", style = MaterialTheme.typography.titleMedium)
             SelectionContainer { Muted(connection.server) }
         }
         if (connection.server == HomelabGateway.HOME) {
-            LelloCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Default.Lock, null, tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Access away from home", style = MaterialTheme.typography.titleMedium)
-                        Muted(if (connection.gateway.enrolled) "Enabled · ${connection.gateway.route}" else "Set up once on home Wi-Fi")
-                    }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Access away from home", style = MaterialTheme.typography.titleMedium)
+                LelloStatus(if (connection.gateway.enrolled) "Enabled · ${connection.gateway.route}" else "Set up once on home Wi-Fi",
+                    tone = if (connection.gateway.enrolled) LelloTone.Success else null)
+            }
+            Muted("Talìa switches automatically between your home network and a secure connection when you’re away.")
+            if (!connection.gateway.pending) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LelloOutlinedButton({ connection.enableRemote(openBrowser) }, enabled = !connection.busy) {
+                    Text(if (connection.gateway.enrolled) "Renew authorization" else "Enable remote access")
                 }
-                Muted("Talìa switches automatically between your home network and a secure connection when you’re away.")
-                if (!connection.gateway.pending) {
-                    LelloOutlinedButton({ connection.enableRemote(openBrowser) }, enabled = !connection.busy) {
-                        Text(if (connection.gateway.enrolled) "Renew authorization" else "Enable remote access")
-                    }
-                    if (connection.gateway.enrolled) LelloTextButton(connection::disableRemote, enabled = !connection.busy) { Text("Disable remote access") }
-                }
+                if (connection.gateway.enrolled) LelloTextButton(connection::disableRemote, enabled = !connection.busy) { Text("Disable remote access") }
             }
         }
     }
@@ -135,28 +143,26 @@ internal fun Overview(connection: NativeConnection, openSettings: () -> Unit) {
 
 @Composable
 internal fun OverviewContent(data: JSONObject?, busy: Boolean, message: String?, forbidden: Boolean, route: String, refresh: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Home at a glance", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                Muted(route)
-            }
-            LelloOutlinedButton(refresh, enabled = !busy, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Icon(Icons.Default.Refresh, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Refresh")
-            }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Home at a glance", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            // The app refreshes every 30 seconds: progress replaces this line, so nothing below it moves.
+            Text(if (data == null) route else "$route · " + if (busy) "Refreshing…" else "Updated ${time(data.getLong("fetchedAt"))}", style = LelloTextStyles.caption)
         }
-        if (data != null) Text("Updated ${time(data.getLong("fetchedAt"))}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        LelloOutlinedButton(refresh, enabled = !busy) {
+            Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Refresh")
+        }
     }
     if (message != null) LelloAlert(if (forbidden) "Administrator access required" else "Couldn’t refresh", modifier = Modifier.fillMaxWidth(), tone = LelloTone.Warning) {
         Text(message)
         if (data != null) Text("Showing the last successful response.")
     }
     if (data == null) {
-        if (!forbidden) LelloState(if (busy) "Loading your overview" else "No overview yet",
-            if (busy) "Fetching service status and recent reports." else "Refresh when you’re connected to load your home’s latest status.", modifier = Modifier.fillMaxWidth())
+        if (busy) Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) { LelloLoader("Loading your overview") }
+        else if (!forbidden) LelloState("No overview yet", "Refresh when you’re connected to load your home’s latest status.", Modifier.fillMaxWidth(),
+            illustration = { LelloIllustration(if (message == null) LelloIllustrationKind.Empty else LelloIllustrationKind.Error) })
         return
     }
     val services = data.getJSONArray("services")
@@ -166,53 +172,43 @@ internal fun OverviewContent(data: JSONObject?, busy: Boolean, message: String?,
     val down = entries.count { it.optString("status") == "down" }
     val unknown = entries.size - up - down
     LelloCard(Modifier.fillMaxWidth()) {
-        StatusLabel(when { stale -> "Status is out of date"; entries.isEmpty() -> "No service data"; down > 0 -> "Services need attention"; unknown > 0 -> "Some status is unknown"; else -> "All monitored services reachable" },
-            if (stale || entries.isEmpty()) LelloTone.Warning else if (down > 0) LelloTone.Error else if (unknown > 0) LelloTone.Warning else LelloTone.Success)
+        LelloStatus(when { stale -> "Status is out of date"; entries.isEmpty() -> "No service data"; down > 0 -> "Services need attention"; unknown > 0 -> "Some status is unknown"; else -> "All monitored services reachable" },
+            tone = if (stale || entries.isEmpty()) LelloTone.Warning else if (down > 0) LelloTone.Error else if (unknown > 0) LelloTone.Warning else LelloTone.Success)
         val counts = listOf(up to "Reachable", down to "Unreachable", unknown to "Unknown")
-        if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
+        val figure = MaterialTheme.typography.titleLarge.copy(fontSize = 30.sp, lineHeight = 38.sp, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum")
+        if (LocalDensity.current.fontScale > 1.2f) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 counts.forEach { (count, label) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(count.toString(), style = MaterialTheme.typography.headlineMedium)
+                        Text(count.toString(), style = figure)
                         Text(label, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
-        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            counts.forEach { (count, label) ->
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(count.toString(), style = MaterialTheme.typography.headlineMedium)
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            counts.forEachIndexed { index, (count, label) ->
+                if (index > 0) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, style = LelloTextStyles.caption)
+                    Text(count.toString(), style = figure)
                 }
             }
         }
-        Muted(if (stale) "Last recorded samples. Refresh to check for newer data." else "Based on Prometheus metrics collection.")
+        Text(if (stale) "Last recorded samples. Refresh to check for newer data." else "Based on Prometheus metrics collection.", style = LelloTextStyles.caption)
     }
-    LelloSection("Services") {
+    LelloSection("Services", meta = "Reachability shows whether metrics can be collected, not a full application health check.") {
         if (entries.isEmpty()) Muted("No services are reporting metrics yet.")
-        else Column {
-            entries.forEachIndexed { index, service ->
-                val status = service.optString("status")
-                val label = (if (stale) "Last seen: " else "") + when (status) { "up" -> "Reachable"; "down" -> "Unreachable"; else -> "Unknown" }
-                val tone = if (stale || status !in listOf("up", "down")) LelloTone.Warning else if (status == "up") LelloTone.Success else LelloTone.Error
-                if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(service.getString("name"), style = MaterialTheme.typography.titleMedium)
-                        StatusLabel(label, tone)
-                    }
-                } else Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(service.getString("name"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    StatusLabel(label, tone)
-                }
-                if (index < entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
+        else PanelRows(entries) { service ->
+            val status = service.optString("status")
+            val label = (if (stale) "Last seen: " else "") + when (status) { "up" -> "Reachable"; "down" -> "Unreachable"; else -> "Unknown" }
+            val tone = if (stale || status !in listOf("up", "down")) LelloTone.Warning else if (status == "up") LelloTone.Success else LelloTone.Error
+            NameAndStatus(service.getString("name")) { LelloStatus(label, tone = tone) }
         }
-        Muted("Reachability shows whether metrics can be collected, not a full application health check.")
     }
     LelloSection("Recent reports") {
         val reports = data.getJSONArray("reports")
-        if (reports.length() == 0) LelloState("No reports yet", "Completed runs will appear here.", modifier = Modifier.fillMaxWidth())
+        if (reports.length() == 0) LelloState("No reports yet", "Completed runs will appear here.", modifier = Modifier.fillMaxWidth(),
+            illustration = { LelloIllustration(LelloIllustrationKind.Empty) })
         for (index in 0 until reports.length()) {
             val report = reports.getJSONObject(index)
             key(report.getString("id")) { ReportSummary(report) }
@@ -226,17 +222,21 @@ private fun ReportSummary(report: JSONObject) {
     val status = report.getString("status")
     val tone = when (status) { "complete", "succeeded" -> LelloTone.Success; "failed" -> LelloTone.Error; "running", "pending" -> LelloTone.Info; else -> LelloTone.Warning }
     LelloCard(Modifier.fillMaxWidth()) {
-        Text(if (report.isNull("title")) report.getString("report") else report.getString("title"), style = MaterialTheme.typography.titleMedium)
-        StatusLabel(when (status) { "complete", "succeeded" -> "Run completed"; "failed" -> "Run failed"; else -> status.replaceFirstChar { it.uppercase() } }, tone)
-        Text(time(report.getLong("created")), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!report.isNull("summary")) Text(report.getString("summary"), style = MaterialTheme.typography.bodyMedium,
-            maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
-        LelloTextButton({ expanded = !expanded }) { Text(if (expanded) "Show less" else "View details") }
-        if (expanded) SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Run ID", style = MaterialTheme.typography.labelMedium)
-                Muted(report.getString("id"))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (report.isNull("title")) report.getString("report") else report.getString("title"), style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LelloStatus(when (status) { "complete", "succeeded" -> "Run completed"; "failed" -> "Run failed"; else -> status.replaceFirstChar { it.uppercase() } }, tone = tone)
+                Text(time(report.getLong("created")), style = LelloTextStyles.timestamp, color = LocalLelloPalette.current["text-muted"])
             }
         }
+        if (!report.isNull("summary")) Text(report.getString("summary"), Modifier.widthIn(max = 720.dp), style = MaterialTheme.typography.bodyLarge,
+            maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
+        if (expanded) SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Run ID", style = LelloTextStyles.caption)
+                Text(report.getString("id"), style = LelloTextStyles.identifier, color = LocalLelloPalette.current["text-muted"])
+            }
+        }
+        LelloTextButton({ expanded = !expanded }, Modifier.alignTextButton()) { Text(if (expanded) "Show less" else "View details") }
     }
 }

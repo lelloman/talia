@@ -1,9 +1,14 @@
 package com.lelloman.talia
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
@@ -44,35 +49,44 @@ internal fun scheduleDraft(kind: String, time: String, zone: String, seconds: St
 internal fun ReportSchedulePanel(connection: NativeConnection) {
     val value = connection.reportSchedule
     var editing by rememberSaveable(connection.reportSelected) { mutableStateOf<String?>(null) }
-    connection.scheduleMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (connection.pendingSchedule) {
-        LelloAlert("A schedule save needs confirmation", tone = LelloTone.Warning)
+        LelloAlert("A schedule save needs confirmation", Modifier.fillMaxWidth(), tone = LelloTone.Warning)
         LelloOutlinedButton(connection::retryReportSchedule, enabled = !connection.reportsBusy) { Text("Check schedule save") }
     }
-    if (value == null) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Schedule", style = MaterialTheme.typography.titleMedium)
-        Text(scheduleSummary(value), style = MaterialTheme.typography.bodyMedium)
-        if (!value.isNull("next_due")) {
-            val zone = value.optJSONObject("schedule")?.optString("zone")?.takeIf { it.isNotBlank() } ?: "UTC"
-            val next = DateTimeFormatter.ofPattern("EEE dd MMM yyyy HH:mm z")
-                .format(Instant.ofEpochMilli(value.getLong("next_due")).atZone(ZoneId.of(zone)))
-            Text("Next run: $next", style = MaterialTheme.typography.bodySmall)
-        } else Text("No scheduled run", style = MaterialTheme.typography.bodySmall)
-        LelloTextButton({ editing = if (editing == null) value.toString() else null }, enabled = !connection.reportsBusy && !connection.pendingSchedule) {
-            Text(if (editing != null) "Cancel schedule edit" else "Edit schedule")
-        }
-        editing?.let { snapshot ->
-            val original = JSONObject(snapshot)
-            ScheduleEditor(original, !connection.reportsBusy && !connection.pendingSchedule) { enabled, schedule ->
-                connection.saveReportSchedule(enabled, schedule, original.getLong("version")); editing = null
+    if (value == null) {
+        connection.scheduleMessage?.let { Muted(it) }
+        return
+    }
+    val toggle: @Composable (String) -> Unit = { label ->
+        LelloOutlinedButton({ editing = if (editing == null) value.toString() else null }, enabled = !connection.reportsBusy && !connection.pendingSchedule) { Text(label) }
+    }
+    LelloSection("Schedule") {
+        connection.scheduleMessage?.let { Muted(it) }
+        LelloCard(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(scheduleSummary(value), style = MaterialTheme.typography.bodyLarge)
+                if (!value.isNull("next_due")) {
+                    val zone = value.optJSONObject("schedule")?.optString("zone")?.takeIf { it.isNotBlank() } ?: "UTC"
+                    val next = DateTimeFormatter.ofPattern("EEE dd MMM yyyy HH:mm z")
+                        .format(Instant.ofEpochMilli(value.getLong("next_due")).atZone(ZoneId.of(zone)))
+                    Text("Next run: $next", style = LelloTextStyles.caption)
+                } else Text("No scheduled run", style = LelloTextStyles.caption)
+            }
+            val snapshot = editing
+            if (snapshot == null) toggle("Edit schedule")
+            else {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                val original = JSONObject(snapshot)
+                ScheduleEditor(original, !connection.reportsBusy && !connection.pendingSchedule, cancel = { toggle("Cancel schedule edit") }) { enabled, schedule ->
+                    connection.saveReportSchedule(enabled, schedule, original.getLong("version")); editing = null
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ScheduleEditor(value: JSONObject, editable: Boolean, save: (Boolean, JSONObject?) -> Unit) {
+private fun ScheduleEditor(value: JSONObject, editable: Boolean, cancel: @Composable () -> Unit, save: (Boolean, JSONObject?) -> Unit) {
     val initial = value.optJSONObject("schedule")
     var enabled by rememberSaveable { mutableStateOf(value.optBoolean("enabled")) }
     var kind by rememberSaveable { mutableStateOf(initial?.optString("kind") ?: "none") }
@@ -81,36 +95,48 @@ private fun ScheduleEditor(value: JSONObject, editable: Boolean, save: (Boolean,
     var seconds by rememberSaveable { mutableStateOf((initial?.optLong("every_ms", 3600000) ?: 3600000).toBigDecimal().divide(1000.toBigDecimal()).stripTrailingZeros().toPlainString()) }
     var weekdays by rememberSaveable { mutableStateOf<List<Int>>(initial?.optJSONArray("weekdays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList()) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    LelloCard(Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Checkbox(enabled, { enabled = it }, modifier = Modifier.semantics { contentDescription = "Schedule enabled" }, enabled = editable && kind != "none")
-            Text("Schedule enabled", Modifier.padding(top = 12.dp))
+    val field = Modifier.widthIn(max = 480.dp).fillMaxWidth()
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.toggleable(enabled, enabled = editable && kind != "none", role = Role.Checkbox, onValueChange = { enabled = it }).heightIn(min = LelloDimensions.controlHeightTouch),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Checkbox(enabled, null, enabled = editable && kind != "none")
+            Text("Schedule enabled")
         }
-        LelloSortMenu(listOf(LelloListOption("none", "None"), LelloListOption("daily", "Daily"), LelloListOption("interval", "Interval")), kind,
-            { kind = it; if (kind == "none") enabled = false }, enabled = editable, label = "Repeat")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Repeat", style = LelloTextStyles.caption)
+            LelloSegmentedControl(listOf(LelloSegmentedOption("none", "None"), LelloSegmentedOption("daily", "Daily"), LelloSegmentedOption("interval", "Interval")), kind,
+                { kind = it; if (kind == "none") enabled = false }, label = "Repeat", enabled = editable)
+        }
         if (kind == "daily") {
-            LelloTextField(time, { time = it }, { Text("Time (HH:mm)") }, enabled = editable, modifier = Modifier.fillMaxWidth())
-            LelloTextField(zone, { zone = it }, { Text("Timezone (IANA)") }, enabled = editable, modifier = Modifier.fillMaxWidth())
-            Text("Weekdays · none selected means every day", style = MaterialTheme.typography.bodySmall)
-            listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday").forEachIndexed { index, label ->
-                Row {
-                    Checkbox(index + 1 in weekdays, { checked -> weekdays = if (checked) weekdays + (index + 1) else weekdays - (index + 1) }, modifier = Modifier.semantics { contentDescription = label }, enabled = editable)
-                    Text(label, Modifier.padding(top = 12.dp))
+            LelloTextField(time, { time = it }, { Text("Time (HH:mm)") }, enabled = editable, modifier = field)
+            LelloTextField(zone, { zone = it }, { Text("Timezone (IANA)") }, enabled = editable, modifier = field)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Weekdays · none selected means every day", style = LelloTextStyles.caption)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday").forEachIndexed { index, label ->
+                        val day = index + 1
+                        LelloFilterChip(day in weekdays, { weekdays = if (day in weekdays) weekdays - day else weekdays + day }, { Text(label.take(3)) },
+                            Modifier.semantics { contentDescription = label }, enabled = editable,
+                            leadingIcon = if (day in weekdays) ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) }) else null)
+                    }
                 }
             }
         } else if (kind == "interval") {
-            LelloTextField(seconds, { seconds = it }, { Text("Interval in seconds") }, enabled = editable, modifier = Modifier.fillMaxWidth())
-            Text("Elapsed interval; first run is one interval after enabling or changing it.", style = MaterialTheme.typography.bodySmall)
+            LelloTextField(seconds, { seconds = it }, { Text("Interval in seconds") }, enabled = editable, modifier = field,
+                supportingText = { Text("Elapsed interval; first run is one interval after enabling or changing it.") })
         }
         val destinations = value.optJSONArray("destinations")
-        Text(if (destinations == null || destinations.length() == 0) "No delivery destinations configured. Enabling a schedule requires one."
-            else "Scheduled runs send results to: " + (0 until destinations.length()).joinToString { destinations.getString(it) }, style = MaterialTheme.typography.bodySmall)
-        error?.let { LelloAlert(it, tone = LelloTone.Error) }
-        LelloButton({
-            try { val schedule = scheduleDraft(kind, time.trim(), zone.trim(), seconds.trim(), weekdays.toSet()); save(enabled && schedule != null, schedule) }
-            catch (e: IllegalArgumentException) { error = e.message }
-            catch (e: IllegalStateException) { error = e.message }
-        }, enabled = editable) { Text("Save schedule") }
-        Text("Pausing affects future runs. Runs already started continue.", style = MaterialTheme.typography.bodySmall)
+        Muted(if (destinations == null || destinations.length() == 0) "No delivery destinations configured. Enabling a schedule requires one."
+            else "Scheduled runs send results to: " + (0 until destinations.length()).joinToString { destinations.getString(it) })
+        Muted("Pausing affects future runs. Runs already started continue.")
+        error?.let { LelloAlert(it, Modifier.fillMaxWidth(), tone = LelloTone.Error) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LelloButton({
+                try { val schedule = scheduleDraft(kind, time.trim(), zone.trim(), seconds.trim(), weekdays.toSet()); save(enabled && schedule != null, schedule) }
+                catch (e: IllegalArgumentException) { error = e.message }
+                catch (e: IllegalStateException) { error = e.message }
+            }, enabled = editable) { Text("Save schedule") }
+            cancel()
+        }
     }
 }

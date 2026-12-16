@@ -21,13 +21,12 @@ import com.lelloman.talia.dashboard.compose.DashboardContent
 import com.lelloman.talia.dashboard.compose.DashboardState
 import kotlinx.coroutines.launch
 
-/** Four-panel mark matching the web dashboard navigation icon. */
+/** Four outlined panels: the Dashboards destination in the Material Outlined style of the other icons. */
 internal val DashboardIcon: ImageVector by lazy {
-    ImageVector.Builder("Dashboard", 24.dp, 24.dp, 24f, 24f).path(fill = SolidColor(androidx.compose.ui.graphics.Color.Black)) {
-        listOf(3f to 3f, 13f to 3f, 3f to 13f, 13f to 13f).forEach { (x, y) ->
-            moveTo(x + 1.5f, y); lineTo(x + 6.5f, y); quadTo(x + 8f, y, x + 8f, y + 1.5f); lineTo(x + 8f, y + 6.5f)
-            quadTo(x + 8f, y + 8f, x + 6.5f, y + 8f); lineTo(x + 1.5f, y + 8f); quadTo(x, y + 8f, x, y + 6.5f)
-            lineTo(x, y + 1.5f); quadTo(x, y, x + 1.5f, y); close()
+    ImageVector.Builder("Dashboard", 24.dp, 24.dp, 24f, 24f).path(stroke = SolidColor(androidx.compose.ui.graphics.Color.Black), strokeLineWidth = 2f,
+        strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round) {
+        listOf(4f to 4f, 14f to 4f, 4f to 14f, 14f to 14f).forEach { (x, y) ->
+            moveTo(x, y); lineTo(x + 6f, y); lineTo(x + 6f, y + 6f); lineTo(x, y + 6f); close()
         }
     }.build()
 }
@@ -38,7 +37,7 @@ internal fun DashboardsScreen(connection: NativeConnection, modifier: Modifier, 
     if (!connection.signedIn) {
         LelloWorkspace(modifier.verticalScroll(rememberScrollState())) {
             LelloState(title = "Connect to see dashboards", description = "Sign in to your Talìa server to view the dashboards shared with you.",
-                modifier = Modifier.fillMaxWidth(), icon = { Icon(DashboardIcon, null) },
+                modifier = Modifier.fillMaxWidth(), icon = { StateIcon(DashboardIcon) },
                 action = { LelloButton(openSettings) { Text("Connect your server") } })
         }
         return
@@ -82,9 +81,9 @@ internal fun DashboardsScreen(connection: NativeConnection, modifier: Modifier, 
     }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; load(reopen = true); refreshing = false } }, modifier = modifier) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val gutter = if (maxWidth < 600.dp) 16.dp else 24.dp
+            val gutter = pageGutter()
             LaunchedEffect(maxWidth) { session.resize((maxWidth - gutter * 2).value) }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter, vertical = 16.dp),
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = gutter, vertical = if (wideLayout()) LelloDimensions.workspaceTop else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val catalog = session.catalog
                 if (catalog != null && catalog.dashboards.size > 1) {
@@ -93,15 +92,15 @@ internal fun DashboardsScreen(connection: NativeConnection, modifier: Modifier, 
                     }
                 }
                 catalogError?.let { LelloAlert(it, Modifier.fillMaxWidth(), tone = LelloTone.Error) }
-                session.connectionStatus.ifEmpty { null }?.let { LelloConnectionStatusLine(it) }
+                session.connectionStatus.ifEmpty { null }?.let { LelloStatus(it, tone = if (it == "Disconnected") LelloTone.Error else LelloTone.Warning) }
                 when (val state = session.state) {
                     is DashboardState.Loading -> if (catalog?.dashboards?.isEmpty() == true) {
                         LelloState(title = "No dashboards yet", description = "An admin can create a dashboard and share it with you. It will appear here.",
-                            modifier = Modifier.fillMaxWidth(), icon = { Icon(DashboardIcon, null) })
-                    } else if (catalogError == null) Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
-                    is DashboardState.Failed -> LelloAlert(state.message, Modifier.fillMaxWidth(), tone = LelloTone.Error) {
-                        LelloOutlinedButton({ scope.launch { load(reopen = true) } }) { Text("Reload dashboard") }
-                    }
+                            modifier = Modifier.fillMaxWidth(), illustration = { LelloIllustration(LelloIllustrationKind.Empty) })
+                    } else if (catalogError == null) Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { LelloLoader("Loading dashboard…") }
+                    is DashboardState.Failed -> LelloState("This dashboard can’t be shown", state.message, Modifier.fillMaxWidth(),
+                        illustration = { LelloIllustration(LelloIllustrationKind.Error) },
+                        action = { LelloOutlinedButton({ scope.launch { load(reopen = true) } }) { Text("Reload dashboard") } })
                     is DashboardState.Ready -> state.tree?.let { tree ->
                         DashboardContent(tree, onEvent = session::dispatch, modifier = Modifier.fillMaxWidth())
                     }
@@ -109,11 +108,6 @@ internal fun DashboardsScreen(connection: NativeConnection, modifier: Modifier, 
             }
         }
     }
-}
-
-@Composable
-private fun LelloConnectionStatusLine(status: String) {
-    Text(status, style = MaterialTheme.typography.bodySmall, color = LocalLelloPalette.current["text-secondary"])
 }
 
 /** Title for the app bar: the open dashboard, or the section name. */
