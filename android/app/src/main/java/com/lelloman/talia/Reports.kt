@@ -11,9 +11,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -35,7 +37,7 @@ internal fun reportTime(ms: Long): String = DateTimeFormatter.ofPattern("EEE dd 
 internal fun reportActive(status: String) = status in listOf("queued", "running", "delivering")
 
 @Composable
-internal fun RunStatus(status: String) = StatusLabel(when (status) {
+internal fun RunStatus(status: String) = LelloStatus(when (status) {
     "complete" -> "Run completed"
     "partial" -> "Completed with issues"
     "failed" -> "Run failed"
@@ -43,12 +45,22 @@ internal fun RunStatus(status: String) = StatusLabel(when (status) {
     "running" -> "Running"
     "delivering" -> "Sending results"
     else -> status.replaceFirstChar { it.uppercase() }
-}, when (status) {
+}, tone = runTone(status))
+private fun runTone(status: String) = when (status) {
     "complete" -> LelloTone.Success
     "failed" -> LelloTone.Error
     "partial" -> LelloTone.Warning
+    "never" -> null
     else -> LelloTone.Info
-})
+}
+
+/** Runs the open report. The header shows it on wide windows, the page on phones. */
+@Composable
+internal fun RunReportButton(connection: NativeConnection) {
+    val definitions = connection.reportDefinitions
+    val definition = (0 until (definitions?.length() ?: 0)).map { definitions!!.getJSONObject(it) }.find { it.getString("id") == connection.reportSelected }
+    LelloButton(connection::runReport, enabled = !connection.reportsBusy && connection.pendingReport == null && definition?.optBoolean("available", true) != false) { Text("Run report") }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,27 +100,21 @@ internal fun Reports(connection: NativeConnection, setup: () -> Unit, investigat
     BackHandler(connection.signedIn && connection.reportSelected.isNotEmpty()) { connection.reportsBack() }
     if (!connection.signedIn) {
         LelloState("Connect to view reports", "Sign in to browse reports, run checks and read results.",
-            modifier = Modifier.fillMaxWidth(), action = { LelloButton(setup) { Text("Open Settings") } })
+            modifier = Modifier.fillMaxWidth(), icon = { StateIcon(Icons.AutoMirrored.Outlined.List) }, action = { LelloButton(setup) { Text("Open Settings") } })
         return
-    }
-    if (connection.reportSelected.isNotEmpty()) LelloTextButton(connection::reportsBack, enabled = !connection.reportsBusy) {
-        Text(if (connection.reportRunSelected.isEmpty()) "All reports" else "Back to history")
     }
     connection.reportsMessage?.let { LelloAlert(it, tone = LelloTone.Warning) }
     if (connection.reportsForbidden) return
     connection.pendingReport?.takeIf { !connection.reportsBusy }?.let {
         LelloAlert("A run request needs confirmation", tone = LelloTone.Warning) { Text("The server may already have started $it. Check the request to recover its run without starting another.") }
-        LelloButton(connection::runReport, enabled = !connection.reportsBusy) { Text("Check run request") }
+        LelloOutlinedButton(connection::runReport, enabled = !connection.reportsBusy) { Text("Check run request") }
     }
     when {
         connection.reportRunSelected.isNotEmpty() -> connection.reportDetail?.let { ReportRunDetails(it, investigate) }
         connection.reportSelected.isNotEmpty() -> {
-            val definitions = connection.reportDefinitions
-            val definition = (0 until (definitions?.length() ?: 0)).map { definitions!!.getJSONObject(it) }.find { it.getString("id") == connection.reportSelected }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ReportSchedulePanel(connection)
-                LelloButton(connection::runReport, enabled = !connection.reportsBusy && connection.pendingReport == null && definition?.optBoolean("available", true) != false) { Text("Run report") }
-                Muted("Saved in Talìa · No Telegram or email sent")
+            ReportSchedulePanel(connection)
+            LelloSection("Runs", meta = "Saved in Talìa · No Telegram or email sent") {
+                if (!wideLayout()) RunReportButton(connection)
                 LelloListControls(
                     sortOptions = reportSortOptions,
                     selectedSort = connection.reportSort,
@@ -118,13 +124,14 @@ internal fun Reports(connection: NativeConnection, setup: () -> Unit, investigat
                     onFiltersApplied = { connection.filterReportHistory(connection.reportSort, it.firstOrNull() ?: "all") },
                     enabled = !connection.reportsBusy,
                 )
-                if (connection.reportHistory.length() == 0 && !connection.reportsBusy && connection.reportsMessage == null)
-                    Muted(if (connection.reportFilter == "all") "No runs yet." else "No runs match this filter.")
-                for (i in 0 until connection.reportHistory.length()) {
-                    val run = connection.reportHistory.getJSONObject(i)
-                    CompactReportRow(reportTime(run.getLong("created")), compactStatus(run.getString("status")), run.getString("status"), !connection.reportsBusy) {
-                        connection.selectReportRun(run.getString("id"))
-                    }
+                val runs = (0 until connection.reportHistory.length()).map { connection.reportHistory.getJSONObject(it) }
+                if (runs.isEmpty()) {
+                    if (connection.reportsBusy) ReportsLoading()
+                    else if (connection.reportsMessage == null) Muted(if (connection.reportFilter == "all") "No runs yet." else "No runs match this filter.")
+                } else LelloList(runs) { run ->
+                    val status = run.getString("status")
+                    LelloListItem(reportTime(run.getLong("created")), onClick = { connection.selectReportRun(run.getString("id")) },
+                        status = { LelloStatus(compactStatus(status), tone = runTone(status)) }, identifier = run.getString("id"))
                 }
                 if (connection.reportsNext != null) LelloOutlinedButton(connection::moreReportRuns, enabled = !connection.reportsBusy) { Text("Load more runs") }
             }
@@ -132,35 +139,64 @@ internal fun Reports(connection: NativeConnection, setup: () -> Unit, investigat
         else -> {
             val definitions = connection.reportDefinitions
             val reports = catalogReports(definitions, query, sort, filter, schedule)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LelloTextField(query, { query = it }, { Text("Search reports") }, modifier = Modifier.fillMaxWidth(),
-                    suffix = { if (query.isNotEmpty()) LelloTextButton({ query = "" }) { Text("Clear") } })
-                LelloListControls(
-                    sortOptions = reportSortOptions + LelloListOption("name", "Name A–Z"),
-                    selectedSort = sort, onSortSelected = { sort = it },
-                    filterGroups = catalogFilterGroups,
-                    selectedFilters = buildSet {
-                        if (filter != "all") add("status:$filter")
-                        if (schedule != "all") add("schedule:$schedule")
-                    },
-                    onFiltersApplied = { criteria ->
-                        filter = criteria.firstOrNull { it.startsWith("status:") }?.removePrefix("status:") ?: "all"
-                        schedule = criteria.firstOrNull { it.startsWith("schedule:") }?.removePrefix("schedule:") ?: "all"
-                    },
-                    enabled = !connection.reportsBusy,
-                )
-                Muted("${reports.size} of ${definitions?.length() ?: 0} reports")
-                if (reports.isEmpty() && !connection.reportsBusy && connection.reportsMessage == null)
-                    Muted(if (definitions?.length() == 0) "No reports configured." else "No reports match your search or filter.")
-                for (report in reports) {
-                    val latest = report.optJSONObject("latest")
-                    val status = latest?.optString("status") ?: "never"
-                    val summary = if (!report.optBoolean("available")) "Needs configuration" else
-                        "${compactStatus(status)} · " + (latest?.let { shortReportTime(it.getLong("created")) } ?: "${report.getInt("steps")} checks")
-                    CompactReportRow(report.getString("id"), summary, status, !connection.reportsBusy) {
-                        connection.selectReport(report.getString("id"))
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    LelloTextField(query, { query = it }, { Text("Search reports") }, modifier = Modifier.widthIn(max = if (wideLayout()) 320.dp else Dp.Unspecified).fillMaxWidth(),
+                        suffix = { if (query.isNotEmpty()) LelloTextButton({ query = "" }) { Text("Clear") } })
+                    LelloListControls(
+                        sortOptions = reportSortOptions + LelloListOption("name", "Name A–Z"),
+                        selectedSort = sort, onSortSelected = { sort = it },
+                        filterGroups = catalogFilterGroups,
+                        selectedFilters = buildSet {
+                            if (filter != "all") add("status:$filter")
+                            if (schedule != "all") add("schedule:$schedule")
+                        },
+                        onFiltersApplied = { criteria ->
+                            filter = criteria.firstOrNull { it.startsWith("status:") }?.removePrefix("status:") ?: "all"
+                            schedule = criteria.firstOrNull { it.startsWith("schedule:") }?.removePrefix("schedule:") ?: "all"
+                        },
+                        enabled = !connection.reportsBusy,
+                        // The field keeps 8 dp above its outline for the label.
+                        modifier = if (wideLayout()) Modifier.padding(top = 8.dp) else Modifier,
+                    )
                 }
+                if (definitions == null && connection.reportsBusy) ReportsLoading()
+                else {
+                    Text("${reports.size} of ${definitions?.length() ?: 0} reports", style = LelloTextStyles.caption)
+                    if (reports.isNotEmpty()) ReportCatalog(reports) { connection.selectReport(it) }
+                    else if (!connection.reportsBusy && connection.reportsMessage == null)
+                        Muted(if (definitions?.length() == 0) "No reports configured." else "No reports match your search or filter.")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportsLoading() = Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) { LelloLoader("Loading reports…") }
+
+/** A two-line list on phones, a table beside the sidebar. */
+@Composable
+private fun ReportCatalog(reports: List<JSONObject>, open: (String) -> Unit) {
+    val palette = LocalLelloPalette.current
+    fun latest(report: JSONObject) = report.optJSONObject("latest")
+    val status: @Composable (JSONObject) -> Unit = { report ->
+        val value = latest(report)?.optString("status") ?: "never"
+        if (!report.optBoolean("available")) LelloStatus("Needs configuration", tone = LelloTone.Warning) else LelloStatus(compactStatus(value), tone = runTone(value))
+    }
+    if (!wideLayout()) return LelloList(reports) { report ->
+        LelloListItem(report.getString("id"), onClick = { open(report.getString("id")) }, status = { status(report) },
+            end = if (!report.optBoolean("available")) null else latest(report)?.let { shortReportTime(it.getLong("created")) } ?: "${report.getInt("steps")} checks")
+    }
+    val columns = listOf(LelloTableColumn("Report", 2.4f), LelloTableColumn("Status", 1.2f), LelloTableColumn("Last run", 1f), LelloTableColumn("Checks", .6f, end = true))
+    LelloTable(columns) {
+        reports.forEachIndexed { index, report ->
+            val id = report.getString("id")
+            LelloTableRow(Modifier.clickable(role = Role.Button, onClickLabel = "Open $id") { open(id) }, divider = index < reports.lastIndex) {
+                Text(id, Modifier.weight(columns[0].weight), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.weight(columns[1].weight)) { status(report) }
+                Text(latest(report)?.let { shortReportTime(it.getLong("created")) } ?: "–", Modifier.weight(columns[2].weight), style = LelloTextStyles.timestamp, color = palette["text-muted"], maxLines = 1)
+                Text(report.getInt("steps").toString(), Modifier.weight(columns[3].weight), style = LelloTextStyles.numeral)
             }
         }
     }
@@ -210,75 +246,60 @@ internal fun catalogReports(data: org.json.JSONArray?, query: String, sort: Stri
 }
 
 @Composable
-private fun CompactReportRow(title: String, subtitle: String, status: String, enabled: Boolean, open: () -> Unit) {
-    val palette = LocalLelloPalette.current
-    val tone = when (status) { "failed" -> "error"; "partial" -> "warning"; "complete" -> "success"; else -> "info" }
-    Column {
-        Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClickLabel = "Open $title", onClick = open)
-            .heightIn(min = 64.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette["on-$tone-container"], maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-@Composable
 internal fun ReportRunDetails(run: JSONObject, investigate: ((String) -> Unit)? = null) {
-    RunStatus(run.getString("status"))
-    if (investigate != null && !reportActive(run.getString("status"))) {
-        LelloOutlinedButton({ investigate(run.getString("id")) }) { Text("Investigate") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        RunStatus(run.getString("status"))
+        if (investigate != null && !reportActive(run.getString("status"))) {
+            LelloOutlinedButton({ investigate(run.getString("id")) }) { Text("Investigate") }
+        }
+        when (run.optString("severity")) {
+            "warning" -> LelloAlert("Report findings: warning", Modifier.fillMaxWidth(), tone = LelloTone.Warning)
+            "error" -> LelloAlert("Report findings: error", Modifier.fillMaxWidth(), tone = LelloTone.Error)
+            "nominal" -> Muted("Report findings: nominal")
+            "unknown" -> Muted("Report severity unavailable")
+        }
+        if (reportActive(run.getString("status"))) Muted("Progress refreshes automatically while this screen is open. You can leave and return later.")
+        if (!run.isNull("error")) LelloAlert(run.getString("error"), Modifier.fillMaxWidth(), tone = LelloTone.Error)
     }
-    when (run.optString("severity")) {
-        "warning" -> LelloAlert("Report findings: warning", tone = LelloTone.Warning)
-        "error" -> LelloAlert("Report findings: error", tone = LelloTone.Error)
-        "nominal" -> Muted("Report findings: nominal")
-        "unknown" -> Muted("Report severity unavailable")
-    }
-    if (reportActive(run.getString("status"))) Muted("Progress refreshes automatically while this screen is open. You can leave and return later.")
-    if (!run.isNull("error")) LelloAlert(run.getString("error"), tone = LelloTone.Error)
     run.optJSONObject("content")?.let { content ->
         LelloSection(content.getString("subject")) {
-            SelectionContainer { Text(content.getString("summary")) }
+            SelectionContainer { Text(content.getString("summary"), Modifier.widthIn(max = 720.dp)) }
             val sections = content.getJSONArray("sections")
             for (i in 0 until sections.length()) {
                 val section = sections.getJSONObject(i)
                 LelloCard(Modifier.fillMaxWidth()) {
                     Text(section.getString("title"), style = MaterialTheme.typography.titleMedium)
-                    SelectionContainer { Text(section.getString("text")) }
+                    SelectionContainer { Text(section.getString("text"), Modifier.widthIn(max = 720.dp)) }
                 }
             }
         }
     }
-    LelloSection("Checks") {
-        val steps = run.getJSONArray("steps")
-        val completed = (0 until steps.length()).count { steps.getJSONObject(it).getString("status") !in listOf("pending", "running", "not_run") }
-        Muted("$completed of ${steps.length()} checks finished")
-        for (i in 0 until steps.length()) {
-            val step = steps.getJSONObject(i)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(step.getString("id"), style = MaterialTheme.typography.titleMedium)
-                Muted(step.getString("status").replace("_", " ").replaceFirstChar { it.uppercase() })
-                if (!step.isNull("error")) Text(step.getString("error"), color = MaterialTheme.colorScheme.error)
+    val steps = run.getJSONArray("steps").let { all -> (0 until all.length()).map { all.getJSONObject(it) } }
+    val completed = steps.count { it.getString("status") !in listOf("pending", "running", "not_run") }
+    LelloSection("Checks", meta = "$completed of ${steps.size} checks finished") {
+        if (steps.isNotEmpty()) PanelRows(steps) { step ->
+            val status = step.getString("status")
+            NameAndStatus(step.getString("id")) {
+                LelloStatus(status.replace("_", " ").replaceFirstChar { it.uppercase() }, tone = when (status) {
+                    "complete" -> LelloTone.Success; "failed" -> LelloTone.Error; "running" -> LelloTone.Info; "partial" -> LelloTone.Warning; else -> null })
             }
+            if (!step.isNull("error")) Muted(step.getString("error"))
         }
     }
-    val deliveries = run.optJSONArray("deliveries")
-    if (deliveries != null && deliveries.length() > 0) LelloSection("Delivery") {
-        for (i in 0 until deliveries.length()) {
-            val delivery = deliveries.getJSONObject(i)
-            Text("${delivery.getString("destination")} · ${delivery.getString("status")}")
+    val deliveries = run.optJSONArray("deliveries")?.let { all -> (0 until all.length()).map { all.getJSONObject(it) } }.orEmpty()
+    if (deliveries.isNotEmpty()) LelloSection("Delivery") {
+        PanelRows(deliveries) { delivery ->
+            val status = delivery.getString("status")
+            NameAndStatus(delivery.getString("destination")) {
+                LelloStatus(status.replaceFirstChar { it.uppercase() }, tone = if (!delivery.isNull("error")) LelloTone.Error else null)
+            }
             if (!delivery.isNull("error")) Muted(delivery.getString("error"))
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Muted("Start · ${reportTime(run.getLong("period_start"))}")
-        Muted("End · ${reportTime(run.getLong("created"))}")
-        Muted(if (run.optBoolean("send")) "Delivery requested by the original run" else "Saved in Talìa · No messages sent")
-        SelectionContainer { Muted("Run ID · ${run.getString("id")}") }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Start · ${reportTime(run.getLong("period_start"))}", style = LelloTextStyles.caption)
+        Text("End · ${reportTime(run.getLong("created"))}", style = LelloTextStyles.caption)
+        Text(if (run.optBoolean("send")) "Delivery requested by the original run" else "Saved in Talìa · No messages sent", style = LelloTextStyles.caption)
+        SelectionContainer { Text("Run ID · ${run.getString("id")}", style = LelloTextStyles.caption) }
     }
 }

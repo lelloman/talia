@@ -2,29 +2,31 @@ package com.lelloman.talia
 
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -159,7 +161,7 @@ internal fun ChatsScreen(connection: NativeConnection, modifier: Modifier, openR
     if (!connection.signedIn) {
         LelloWorkspace(modifier.verticalScroll(rememberScrollState())) {
             LelloState(title = "Connect to chat with Talìa", description = "Sign in to your Talìa server to ask about your homelab.",
-                modifier = Modifier.fillMaxWidth(), icon = { Icon(Icons.Default.Email, null) },
+                modifier = Modifier.fillMaxWidth(), icon = { StateIcon(Icons.Outlined.Email) },
                 action = { LelloButton(openSettings) { Text("Connect your server") } })
         }
         return
@@ -169,7 +171,7 @@ internal fun ChatsScreen(connection: NativeConnection, modifier: Modifier, openR
     if (chats.forbidden) {
         LelloWorkspace(modifier) {
             LelloState(title = "Chat unavailable", description = "Chat requires administrator access.",
-                modifier = Modifier.fillMaxWidth(), icon = { Icon(Icons.Default.Email, null) })
+                modifier = Modifier.fillMaxWidth(), illustration = { LelloIllustration(LelloIllustrationKind.Error) })
         }
     } else ChatList(chats, modifier)
 }
@@ -204,19 +206,23 @@ internal fun ChatConversationScreen(connection: NativeConnection, openReports: (
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(chats.title ?: "New chat", Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton({ chats.close() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to chats") } },
+                title = {
+                    Text(chats.title ?: "New chat", Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = if (wideLayout()) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium)
+                },
+                navigationIcon = { LelloIconButton({ chats.close() }, "Back to chats") { Icon(Icons.AutoMirrored.Outlined.ArrowBack, null) } },
                 actions = {
-                    if (chats.running) LelloTextButton({ chats.stop() }, enabled = !chats.busy) { Text("Stop") }
+                    if (chats.running) LelloOutlinedButton({ chats.stop() }, enabled = !chats.busy) { Text("Stop") }
                     if (!chats.open.isNullOrEmpty()) Box {
-                        IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Chat actions") }
-                        DropdownMenu(menu, { menu = false }) {
+                        LelloIconButton({ menu = true }, "Chat actions") { Icon(Icons.Outlined.MoreVert, null) }
+                        DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.small, containerColor = palette["surface-raised"],
+                            tonalElevation = 0.dp, shadowElevation = LelloElevation.level1, border = lelloFloatingBorder()) {
                             DropdownMenuItem({ Text("Rename") }, { menu = false; renaming = chats.title.orEmpty() })
                             DropdownMenuItem({ Text("Delete") }, { menu = false; deleting = true })
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = palette["surface"]),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = palette["background"], scrolledContainerColor = palette["background"]),
             )
         },
         containerColor = palette["background"],
@@ -225,75 +231,79 @@ internal fun ChatConversationScreen(connection: NativeConnection, openReports: (
         Conversation(chats, Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner), openReports)
     }
     renaming?.let { name ->
-        AlertDialog({ renaming = null }, title = { Text("Rename chat") },
-            text = { LelloTextField(name, { renaming = it.take(120) }, label = { Text("Chat title") }) },
-            confirmButton = { LelloTextButton({ if (name.isNotBlank()) { chats.rename(name.trim()); renaming = null } }) { Text("Save") } },
-            dismissButton = { LelloTextButton({ renaming = null }) { Text("Cancel") } })
+        TaliaDialog("Rename chat", { renaming = null },
+            confirm = { LelloButton({ if (name.isNotBlank()) { chats.rename(name.trim()); renaming = null } }) { Text("Save") } }) {
+            LelloTextField(name, { renaming = it.take(120) }, label = { Text("Chat title") })
+        }
     }
-    if (deleting) AlertDialog({ deleting = false }, title = { Text("Delete this chat?") },
-        text = { Text("The conversation will be removed from your chats. Running work stops.") },
-        confirmButton = { LelloTextButton({ deleting = false; chats.delete() }) { Text("Delete chat", color = palette["error"]) } },
-        dismissButton = { LelloTextButton({ deleting = false }) { Text("Cancel") } })
+    if (deleting) TaliaDialog("Delete this chat?", { deleting = false }, confirm = { DangerButton({ deleting = false; chats.delete() }, "Delete chat") }) {
+        Text("The conversation will be removed from your chats. Running work stops.")
+    }
 }
+
+/** Prose width of an open conversation; its header stays full width. */
+private val ConversationWidth = 760.dp
 
 @Composable
 private fun ChatList(chats: ChatModel, modifier: Modifier) {
-    val palette = LocalLelloPalette.current
+    val wide = wideLayout()
+    fun updated(s: JSONObject) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(s.optLong("updated"))
     Box(modifier) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        chats.message?.let { item { LelloAlert(it, Modifier.fillMaxWidth().padding(bottom = 8.dp), tone = LelloTone.Error) } }
-        if (chats.loaded && chats.sessions.isEmpty()) item {
-            LelloState(title = "Ask Talìa about your homelab", description = "Talìa reads current monitoring values, history, alerts and reports, and queries approved diagnostic sources. It never changes anything.",
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp), icon = { Icon(Icons.Default.Email, null) })
-        }
-        items(chats.sessions, key = { it.optString("id") }) { s ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { chats.openSession(s.optString("id")) }.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(s.optString("title"), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (s.optBoolean("running")) Text("Running", style = MaterialTheme.typography.labelMedium, color = palette["info"])
-                    Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(s.optLong("updated")),
-                        style = MaterialTheme.typography.bodySmall, color = palette["text-secondary"])
-                }
+        // The list ends above the round button.
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pageGutter(), top = if (wide) LelloDimensions.workspaceTop else 16.dp,
+            end = pageGutter(), bottom = if (wide) 32.dp else 80.dp)) {
+            chats.message?.let { item { LelloAlert(it, Modifier.fillMaxWidth().padding(bottom = 16.dp), tone = LelloTone.Error) } }
+            if (!chats.loaded && chats.message == null) item {
+                Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) { LelloLoader("Loading chats…") }
+            }
+            if (chats.loaded && chats.sessions.isEmpty()) item {
+                LelloState(title = "Ask Talìa about your homelab", description = "Talìa reads current monitoring values, history, alerts and reports, and queries approved diagnostic sources. It never changes anything.",
+                    modifier = Modifier.fillMaxWidth(), icon = { StateIcon(Icons.Outlined.Email) })
+            }
+            itemsIndexed(chats.sessions, key = { _, it -> it.optString("id") }) { index, s ->
+                val row = Modifier.panelRow(index == 0, index == chats.sessions.lastIndex)
+                val open = { chats.openSession(s.optString("id")) }
+                val running: (@Composable () -> Unit)? = if (s.optBoolean("running")) ({ LelloStatus("Running", tone = LelloTone.Info) }) else null
+                if (wide) LelloTableRow(row.clickable(role = Role.Button, onClick = open), divider = false) {
+                    Text(s.optString("title"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    running?.invoke()
+                    Text(updated(s), style = LelloTextStyles.timestamp, color = LocalLelloPalette.current["text-muted"])
+                } else LelloListItem(s.optString("title"), onClick = open, modifier = row, status = running, identifier = updated(s))
             }
         }
-    }
-    ExtendedFloatingActionButton(onClick = { chats.openSession("") }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = "New chat" },
-        icon = { Icon(Icons.Default.Add, null) }, text = { Text("New chat") })
+        if (!wide) LelloFab({ chats.openSession("") }, "New chat", Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 }
 
 @Composable
 private fun Conversation(chats: ChatModel, modifier: Modifier, openReports: () -> Unit) {
-    val palette = LocalLelloPalette.current
     val list = rememberLazyListState()
     LaunchedEffect(chats.requests.size, chats.requests.lastOrNull()?.optString("status")) {
         if (chats.requests.isNotEmpty()) list.animateScrollToItem(chats.requests.size - 1)
     }
-    Column(modifier.imePadding()) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.imePadding().wrapContentWidth().widthIn(max = ConversationWidth)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             if (chats.requests.isEmpty()) item {
                 LelloState(title = "Ask Talìa about your homelab", description = "Questions can cover current values, history, alerts and report runs. Talìa only reads.",
-                    modifier = Modifier.fillMaxWidth().padding(top = 32.dp), icon = { Icon(Icons.Default.Email, null) })
+                    modifier = Modifier.fillMaxWidth(), icon = { StateIcon(Icons.Outlined.Email) })
             }
             items(chats.requests, key = { it.optLong("id") }) { r -> Turn(r) { chats.again(r) } }
         }
         chats.attached?.takeIf { chats.open == "" }?.let { run ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Report run $run", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = palette["info"],
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Report run $run", Modifier.weight(1f), style = LelloTextStyles.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 LelloTextButton({ chats.cancelInvestigation(); openReports() }) { Text("Cancel") }
             }
         }
         chats.message?.let { LelloAlert(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp), tone = LelloTone.Error) }
-        HorizontalDivider(color = palette["border-subtle"])
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LelloTextField(chats.draft, { chats.edit(it.take(8000)) }, label = { Text("Message") }, modifier = Modifier.weight(1f),
                 singleLine = false)
             FilledIconButton({ chats.send() }, enabled = chats.draft.isNotBlank() && !chats.busy,
                 modifier = Modifier.semantics { contentDescription = if (chats.unsent != null) "Retry sending" else "Send" }) {
                 if (chats.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Icon(Icons.AutoMirrored.Filled.Send, null)
+                else Icon(Icons.AutoMirrored.Outlined.Send, null)
             }
         }
     }
@@ -303,36 +313,36 @@ private fun Conversation(chats: ChatModel, modifier: Modifier, openReports: () -
 private fun Turn(r: JSONObject, again: () -> Unit) {
     val palette = LocalLelloPalette.current
     val status = r.optString("status")
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(Modifier.align(Alignment.End).widthIn(max = 320.dp), shape = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp), color = palette["primary-container"]) {
-            Text(r.optString("text"), Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = palette["on-primary-container"])
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Surface(Modifier.align(Alignment.End).padding(start = 48.dp).widthIn(max = 480.dp), shape = MaterialTheme.shapes.medium, color = palette["primary-container"]) {
+            Text(r.optString("text"), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = palette["on-primary-container"])
         }
         when (status) {
             "done" -> SelectionContainer { ChatMarkdown(r.optString("answer")) }
-            "queued", "running" -> Surface(shape = RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp), color = palette["surface"],
-                border = androidx.compose.foundation.BorderStroke(1.dp, palette["border-subtle"]),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Text(if (status == "queued") "Waiting to start…" else "Investigating…", style = MaterialTheme.typography.titleSmall)
-                    }
-                    val steps = r.optJSONArray("steps") ?: JSONArray()
+            "queued", "running" -> LelloCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                LelloLoader(if (status == "queued") "Waiting to start…" else "Investigating…")
+                val steps = r.optJSONArray("steps") ?: JSONArray()
+                if (steps.length() > 0) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (i in 0 until steps.length()) {
                         val step = steps.getJSONObject(i)
                         val done = step.optBoolean("done")
-                        Text((if (done) "✓  " else "○  ") + step.optString("label"), style = MaterialTheme.typography.bodySmall,
-                            color = if (done) palette["text-secondary"] else palette["text"])
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(16.dp, 20.dp), contentAlignment = Alignment.Center) {
+                                if (done) Icon(Icons.Outlined.Check, "Done", Modifier.size(16.dp), tint = palette["success"])
+                                else Box(Modifier.size(8.dp).background(palette["info-border"], CircleShape))
+                            }
+                            Text(step.optString("label"), style = MaterialTheme.typography.bodyMedium, color = palette[if (done) "text-secondary" else "text"])
+                        }
                     }
                 }
             }
-            else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LelloAlert(when (status) {
                     "stopped" -> "Stopped before an answer was ready."
                     "cancelled" -> "Cancelled."
                     else -> r.optString("error").ifEmpty { "The investigation failed." }
                 }, Modifier.fillMaxWidth(), tone = if (status == "stopped") LelloTone.Info else LelloTone.Error)
-                LelloTextButton(again) { Text("Try again") }
+                LelloOutlinedButton(again) { Text("Try again") }
             }
         }
     }
@@ -355,12 +365,16 @@ private fun ChatMarkdown(text: String) {
     }
     CompositionLocalProvider(LocalUriHandler provides safe) {
         val type = MaterialTheme.typography
-        // Chat answers are conversational: headings use LelloDesign headline/title sizes,
-        // not Material's display sizes.
-        com.mikepenz.markdown.m3.Markdown(content = text, modifier = Modifier.fillMaxWidth(),
+        // Chat answers are conversational: headings use LelloDesign's title sizes,
+        // never the serif headline styles, and code uses its monospaced face.
+        // Parsed before the first layout: an answer that grows later would push the last turn off screen.
+        com.mikepenz.markdown.m3.Markdown(markdownState = com.mikepenz.markdown.model.rememberMarkdownState(text, immediate = true), modifier = Modifier.fillMaxWidth(),
             typography = com.mikepenz.markdown.m3.markdownTypography(
-                h1 = type.headlineSmall, h2 = type.titleLarge, h3 = type.titleMedium,
+                h1 = type.titleLarge, h2 = type.titleMedium, h3 = type.titleSmall,
                 h4 = type.titleSmall, h5 = type.titleSmall, h6 = type.titleSmall,
-                text = type.bodyLarge, paragraph = type.bodyLarge))
+                text = type.bodyLarge, paragraph = type.bodyLarge, ordered = type.bodyLarge, bullet = type.bodyLarge, list = type.bodyLarge,
+                table = type.bodyMedium, code = type.bodyMedium.copy(fontFamily = LelloMonoFontFamily),
+                inlineCode = type.bodyMedium.copy(fontFamily = LelloMonoFontFamily)),
+            padding = com.mikepenz.markdown.model.markdownPadding(block = 6.dp))
     }
 }

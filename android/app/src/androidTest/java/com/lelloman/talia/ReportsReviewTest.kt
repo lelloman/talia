@@ -19,12 +19,14 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class ReportsReviewTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    // Setting the service info again drops the accessibility cache, which can keep the previous screen's text.
+    private val root get() = instrumentation.uiAutomation.run { serviceInfo = serviceInfo; rootInActiveWindow }
     private fun texts(node: AccessibilityNodeInfo?): List<String> = if (node == null) emptyList() else
         listOfNotNull(node.text?.toString()) + (0 until node.childCount).flatMap { texts(node.getChild(it)) }
     private fun awaitText(expected: String) {
         val deadline = System.currentTimeMillis() + 5000
-        while (expected !in texts(instrumentation.uiAutomation.rootInActiveWindow) && System.currentTimeMillis() < deadline) Thread.sleep(50)
-        assertTrue("Missing $expected", expected in texts(instrumentation.uiAutomation.rootInActiveWindow))
+        while (expected !in texts(root) && System.currentTimeMillis() < deadline) Thread.sleep(50)
+        assertTrue("Missing $expected", expected in texts(root))
     }
     private fun clickText(text: String) {
         fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
@@ -33,7 +35,7 @@ class ReportsReviewTest {
             for (i in 0 until node.childCount) find(node.getChild(i))?.let { return it }
             return null
         }
-        var node = find(instrumentation.uiAutomation.rootInActiveWindow)
+        var node = find(root)
         while (node != null) {
             if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 instrumentation.waitForIdleSync()
@@ -108,8 +110,8 @@ class ReportsReviewTest {
                 }
             }
             awaitText("6 of 6 reports")
-            assertFalse("Available reports" in texts(instrumentation.uiAutomation.rootInActiveWindow))
-            assertFalse("Refresh" in texts(instrumentation.uiAutomation.rootInActiveWindow))
+            assertFalse("Available reports" in texts(root))
+            assertFalse("Refresh" in texts(root))
             refreshBySwipe(requests)
             shot("reports-catalog")
             clickText("Filter"); awaitText("Never run"); shot("reports-filter-sheet"); clickText("Never run")
@@ -122,7 +124,7 @@ class ReportsReviewTest {
             clickText("Cancel schedule edit"); awaitText("Edit schedule")
             instrumentation.runOnMainSync { model.selectReportRun("fixture-run") }
             awaitText("Infra report: Warning"); refreshBySwipe(requests); shot("reports-result")
-            assertTrue("Run completed" in texts(instrumentation.uiAutomation.rootInActiveWindow))
+            assertTrue("Run completed" in texts(root))
         }
         vault.clear()
     }

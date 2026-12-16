@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,14 +98,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         val destinations = listOf(
-            LelloDestination("overview", "Overview") { Icon(Icons.Default.Home, null) },
+            LelloDestination("overview", "Overview") { Icon(Icons.Outlined.Home, null) },
             LelloDestination("dashboards", "Dashboards") { Icon(DashboardIcon, null) },
-            LelloDestination("reports", "Reports") { Icon(Icons.AutoMirrored.Filled.List, null) },
-            LelloDestination("alerts", "Alerts") { Icon(Icons.Default.Notifications, null) },
-            LelloDestination("automation", "Automation") { Icon(Icons.Default.DateRange, null) },
-            LelloDestination("chats", "Chats") { Icon(Icons.Default.Email, null) },
-            LelloDestination("settings", "Settings") { Icon(Icons.Default.Settings, null) },
+            LelloDestination("reports", "Reports") { Icon(Icons.AutoMirrored.Outlined.List, null) },
+            LelloDestination("alerts", "Alerts") { Icon(Icons.Outlined.Notifications, null) },
+            LelloDestination("automation", "Automation") { Icon(Icons.Outlined.DateRange, null) },
+            LelloDestination("chats", "Chats") { Icon(Icons.Outlined.Email, null) },
         )
+        val settings = LelloDestination("settings", "Settings") { Icon(Icons.Outlined.Settings, null) }
         LelloTheme(product = "blue", dark = dark) {
             // An open chat is a full-screen destination outside the navigation scaffold.
             if (page == "chats" && connection.signedIn && connection.chats.open != null) {
@@ -116,13 +116,16 @@ class MainActivity : ComponentActivity() {
                 productName = "Talìa", title = when {
                     page == "reports" && connection.reportSelected.isNotEmpty() -> connection.reportSelected
                     page == "dashboards" -> dashboardTitle(connection)
-                    else -> destinations.first { it.id == page }.label
+                    else -> (destinations + settings).first { it.id == page }.label
                 },
-                destinations = destinations, selectedId = page, onNavigate = { page = it },
+                destinations = destinations, footerDestinations = listOf(settings), selectedId = page, onNavigate = { page = it },
                 mobileNavigation = LelloMobileNavigation.DrawerAndBottom,
                 bottomDestinations = destinations.filter { it.id in setOf("overview", "dashboards", "reports", "chats") },
-                logo = { Image(painterResource(R.drawable.ic_talia), "Talìa", Modifier.size(32.dp)) },
+                logo = { Image(painterResource(R.drawable.ic_talia), "Talìa", Modifier.fillMaxSize()) },
                 account = { compact -> LelloAccount(connection.name, { page = "settings" }, compact = compact) },
+                onBack = if (page == "reports" && connection.signedIn && connection.reportSelected.isNotEmpty()) connection::reportsBack else null,
+                labels = LelloScaffoldLabels(navigateBack = if (connection.reportRunSelected.isEmpty()) "All reports" else "Back to history"),
+                actions = { if (wideLayout()) HeaderAction(connection, page) },
             ) { insets ->
                 pageState.SaveableStateProvider(page) {
                     if (page == "alerts") {
@@ -139,18 +142,18 @@ class MainActivity : ComponentActivity() {
                         if (page == "settings") {
                             ConnectionPanel(connection, openBrowser)
                             ConnectionSettings(connection, openBrowser)
-                            LelloSettingsSection("Notifications") {
+                            SettingsGroup("Notifications") {
                                 Text(connection.notificationsMessage ?: "Receive report results and incident changes through LelloStore.")
-                                Button(enabled = connection.signedIn && !connection.busy, onClick = {
+                                LelloOutlinedButton(enabled = connection.signedIn && !connection.busy, onClick = {
                                     if (connection.notificationsEnabled) connection.disableNotifications()
                                     else if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                                     else connection.enableNotifications()
                                 }) { Text(if (connection.notificationsEnabled) "Disable notifications" else "Enable notifications") }
                             }
-                            LelloSettingsSection("Appearance") {
+                            SettingsGroup("Appearance") {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("Theme", style = MaterialTheme.typography.titleMedium)
                                         Muted(when (appearance) {
                                             LelloAppearance.System -> "Follow your device settings"
@@ -164,8 +167,8 @@ class MainActivity : ComponentActivity() {
                                     })
                                 }
                             }
-                            LelloSettingsSection("App updates") {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingsGroup("App updates") {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("Talìa ${BuildConfig.APP_VERSION}", style = MaterialTheme.typography.titleMedium)
                                     Muted("Keep Talìa up to date with the latest improvements.")
                                 }
@@ -184,7 +187,7 @@ class MainActivity : ComponentActivity() {
                                     else -> "Schedules and alert rules will live here. They aren’t available in the app yet."
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                icon = { destinations.first { it.id == page }.icon() },
+                                icon = { StateIcon(Icons.Outlined.DateRange) },
                                 action = { LelloOutlinedButton({ page = "overview" }) { Text("Back to Overview") } },
                             )
                         }
@@ -192,5 +195,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** The screen's one primary action on wide windows; phones show it as a round button or in the content. */
+@Composable
+private fun HeaderAction(connection: NativeConnection, page: String) {
+    if (!connection.signedIn) return
+    when (page) {
+        "chats" -> if (!connection.chats.forbidden) LelloButton({ connection.chats.openSession("") }) { Text("New chat") }
+        "reports" -> if (connection.reportSelected.isNotEmpty() && connection.reportRunSelected.isEmpty() && !connection.reportsForbidden) RunReportButton(connection)
     }
 }

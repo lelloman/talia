@@ -3,12 +3,18 @@ package com.lelloman.talia
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import com.lelloman.lellodesign.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
@@ -23,13 +29,15 @@ internal class AlertModel(private val call: suspend (JSONObject) -> JSONObject) 
     var busy by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null); private set
     var forbidden by mutableStateOf(false); private set
+    /** True when [message] reports a failure, false when it confirms an acknowledgement. */
+    var failed by mutableStateOf(false); private set
     private suspend fun rpc(op: String, args: JSONObject = JSONObject()): JSONObject {
         val result = call(JSONObject().put("op", op).put("args", args))
         check(!result.has("error")) { result.optString("error") }
         return result
     }
     private fun failure(e: Exception) {
-        forbidden = e is ApiFailure && e.status == 403
+        forbidden = e is ApiFailure && e.status == 403; failed = true
         message = when {
             forbidden -> "Alerts requires an administrator account."
             e is ApiFailure && e.status == 401 -> "Your session expired. Sign in again."
@@ -47,7 +55,7 @@ internal class AlertModel(private val call: suspend (JSONObject) -> JSONObject) 
     suspend fun refresh() {
         if (busy) return
         busy = true
-        try { load(); message = null }
+        try { load(); message = null; failed = false }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { failure(e) }
         finally { busy = false }
@@ -60,6 +68,7 @@ internal class AlertModel(private val call: suspend (JSONObject) -> JSONObject) 
                 .put("occurrence", alert.getLong("occurrence")).put("expected", alert.getLong("revision"))
                 .put("requestId", UUID.randomUUID().toString()))
             load()
+            failed = false
             message = "Acknowledged. Reminders for this occurrence have stopped."
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { failure(e) }
@@ -70,9 +79,9 @@ internal class AlertModel(private val call: suspend (JSONObject) -> JSONObject) 
 @Composable
 internal fun AlertsScreen(connection: NativeConnection, modifier: Modifier = Modifier, settings: () -> Unit) {
     if (!connection.signedIn) {
-        Column(modifier.padding(24.dp)) {
-            Text("Sign in to view alerts.")
-            Button(onClick = settings) { Text("Open Settings") }
+        LelloWorkspace(modifier.verticalScroll(rememberScrollState())) {
+            LelloState("Connect to view alerts", "Sign in to view alerts.", Modifier.fillMaxWidth(), icon = { StateIcon(Icons.Outlined.Notifications) },
+                action = { LelloButton(settings) { Text("Open Settings") } })
         }
         return
     }
@@ -85,33 +94,44 @@ internal fun AlertsScreen(connection: NativeConnection, modifier: Modifier = Mod
             while (true) { model.refresh(); delay(30000) }
         }
     }
-    LazyColumn(modifier, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(horizontal = pageGutter(), vertical = if (wideLayout()) LelloDimensions.workspaceTop else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Alerts", style = MaterialTheme.typography.headlineSmall)
-                Text("Acknowledge an alert to stop its reminders. It stays active until the condition recovers. New incidents can notify again.")
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(enabled = !model.busy, onClick = { scope.launch { model.refresh() } }) { Text("Refresh") }
-                    TextButton(onClick = { showResolved = !showResolved }) { Text(if (showResolved) "Hide resolved" else "Show resolved") }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Muted("Acknowledge an alert to stop its reminders. It stays active until the condition recovers. New incidents can notify again.", Modifier.widthIn(max = 720.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LelloOutlinedButton({ scope.launch { model.refresh() } }, enabled = !model.busy) { Text("Refresh") }
+                    LelloTextButton({ showResolved = !showResolved }) { Text(if (showResolved) "Hide resolved" else "Show resolved") }
                 }
-                if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                model.message?.let { Text(it) }
+                model.message?.let { LelloAlert(it, Modifier.fillMaxWidth(), tone = if (model.failed) LelloTone.Warning else LelloTone.Success) }
             }
+        }
+        if (!model.loaded && model.message == null) item {
+            Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) { LelloLoader("Loading alerts…") }
         }
         if (!model.forbidden) {
             val visible = model.alerts.filter { showResolved || it.getBoolean("active") }
-            if (model.loaded && visible.isEmpty()) item { Text(if (showResolved) "No alerts" else "No active alerts") }
+            if (model.loaded && visible.isEmpty()) item {
+                LelloState(if (showResolved) "No alerts" else "No active alerts", "New incidents will appear here.", Modifier.fillMaxWidth(),
+                    illustration = { LelloIllustration(LelloIllustrationKind.Empty) })
+            }
             items(visible, key = { it.getString("key") }) { alert ->
                 val active = alert.getBoolean("active")
+                val severity = alert.getString("severity")
                 val acknowledgement = alert.optJSONObject("acknowledgement")
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LelloCard(Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(alert.getString("key"), style = MaterialTheme.typography.titleMedium)
-                        Text("${alert.getString("severity")} · ${if (active) "Active" else "Resolved"}")
-                        Text(alert.getString("message"))
-                        if (acknowledgement != null) Text("Acknowledged by ${acknowledgement.optString("actor")}")
-                        else if (active) Button(enabled = !model.busy, onClick = { scope.launch { model.acknowledge(alert) } }) { Text("Acknowledge") }
+                        LelloStatus("${severity.replaceFirstChar { it.uppercase() }} · ${if (active) "Active" else "Resolved"}", tone = when {
+                            !active -> LelloTone.Success
+                            severity in listOf("critical", "error") -> LelloTone.Error
+                            severity == "info" -> LelloTone.Info
+                            else -> LelloTone.Warning
+                        })
                     }
+                    Text(alert.getString("message"), Modifier.widthIn(max = 720.dp))
+                    if (acknowledgement != null) Text("Acknowledged by ${acknowledgement.optString("actor")}", style = LelloTextStyles.caption)
+                    else if (active) LelloOutlinedButton({ scope.launch { model.acknowledge(alert) } }, enabled = !model.busy) { Text("Acknowledge") }
                 }
             }
         }

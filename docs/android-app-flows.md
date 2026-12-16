@@ -7,7 +7,7 @@ client already implements them. Screen data, check counts and timestamps are ill
 ## Shared shell
 
 Use LelloDesign Compose components and the copied navigation master. Drawer:
-Overview, Reports, Automation, Chats, Settings; account at the foot. Top-level
+Overview, Dashboards, Reports, Alerts, Automation, Chats; Settings and the account at the foot. Top-level
 screens show Menu; detail screens show Back. Back first dismisses the drawer,
 keyboard or dialog. Appearance (Light/Dark/System) is in Settings only.
 Preserve destination state and chat drafts when navigating. Long content scrolls;

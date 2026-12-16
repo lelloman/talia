@@ -464,3 +464,27 @@ whose baseline is `paravoid-baselines/apk-9` (contract `51dac160…e024`, shell
 `versionName` 0.3.243) and is now the default `baselineDirectory`. Payloads for APK 8
 shells cannot be built from this revision onward.
 LelloDesign Compose moved from a sibling 0.3.0 checkout to the published 0.5.0 at the same time.
+
+## LelloDesign Compose 0.7.0
+
+The app and `dashboard/compose` use the published LelloDesign Compose 0.7.0; both Gradle files
+name the version and must move together. The palette stays `blue` and the Talìa mark is unchanged.
+
+- The serif face appears only in the product name, page titles and dialog titles. Everything else
+  uses the `title*`, `body*` and `label*` styles; do not use `headline*` for figures or sections.
+- Statuses are `LelloStatus`: a colored dot and a word. Cards, lists, tables, states, loaders and
+  the appearance selector come from the library. `AppPieces.kt` holds what the library leaves to
+  the app: the non-clickable row panel, the lazy-list panel edge, the dialog and its red confirm button.
+- From 760 dp wide the sidebar shows, reports and chats become table rows, and New chat and Run report
+  sit in the page header. Phones use a two-line list, a round New chat button and an inline Run report.
+- An open report and an open run show Back in the header. Settings sits at the foot of the navigation.
+
+`DesignScreenshotTest` opens the real activity on demo data and captures every screen. It runs only
+when asked, with one argument that names the variant; a name ending in `dark` uses the dark theme:
+
+```sh
+adb shell am instrument -w -e design phone-light -e class com.lelloman.talia.DesignScreenshotTest \
+  com.lelloman.talia.normal.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The images are written to the app's external cache, in `design/`.
