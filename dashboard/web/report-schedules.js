@@ -1,5 +1,5 @@
 import {createApp,h,ref} from 'vue';
-import {LelloSection,LelloButton,LelloInput,LelloSelect,LelloCheckbox} from '@lelloman/lellodesign-vue';
+import {LelloSection,LelloButton,LelloInput,LelloSelect,LelloCheckbox,LelloBadge,LelloList,LelloListItem,LelloState} from '@lelloman/lellodesign-vue';
 
 export function scheduleSummary(value){
  const s=value.schedule;if(!s)return 'No schedule';
@@ -53,10 +53,19 @@ export function mountReportSchedules(account,subject){
  });}
  const button=(text,onClick,disabled=false,variant='neutral')=>h(LelloButton,{onClick,disabled:busy.value||disabled,variant},{default:()=>text});
  const input=(label,key,type='text')=>h(LelloInput,{label,type,modelValue:draft.value[key],disabled:busy.value||!!pending.value,'onUpdate:modelValue':v=>draft.value[key]=v});
+ const open=row=>attempt(async()=>{current.value=await rpc('schedule_get',{id:row.id});});
+ const status=run=>h(LelloBadge,{tone:run.status==='complete'?'success':run.status==='failed'?'error':'info'},{default:()=>run.status.charAt(0).toUpperCase()+run.status.slice(1)});
+ const list=()=>[
+  h('div',{class:'lv-scroll lv-desktop-only',role:'region',tabindex:0,'aria-label':'Reports'},h('table',{class:'lv-table'},[
+   h('thead',h('tr',[h('th',{scope:'col',class:'lv-table-primary'},'Report'),h('th',{scope:'col'},'Schedule'),h('th',{scope:'col'},'Latest run'),h('th',{scope:'col'},'Started')])),
+   h('tbody',rows.value.map(row=>h('tr',{key:row.id},[
+    h('td',{class:'lv-table-primary',title:row.id},h('button',{class:'talia-record',onClick:()=>open(row)},row.id)),h('td',{class:'lv-muted'},scheduleSummary(row)),
+    h('td',row.latest?.id?status(row.latest):'—'),h('td',{class:'lv-timestamp'},row.latest?.id?new Date(row.latest.created).toLocaleString():'—')])))])),
+  h(LelloList,{class:'lv-phone-only',label:'Reports'},{default:()=>rows.value.map(row=>h(LelloListItem,{key:row.id,title:row.id,onActivate:()=>open(row)},{default:()=>h('span',{class:'talia-ellipsis'},scheduleSummary(row)),...(row.latest?.id?{end:()=>status(row.latest)}:{})}))})];
  createApp({setup:()=>()=>h(LelloSection,{title:current.value?current.value.id:'Report schedules'},{default:()=>[
-  h('p',{role:'status','aria-live':'polite'},message.value),
-  pending.value?h('div',[h('p',`A schedule save for ${pending.value.id} needs confirmation.`),button('Check schedule save',()=>attempt(send))]):null,
-  h('div',{class:'lv-row'},[button('Refresh',()=>attempt(refresh),!!draft.value),current.value?button('All reports',()=>{current.value=null;draft.value=null;},!!draft.value):null]),
+  h('p',{role:'status','aria-live':'polite',class:message.value?'lv-alert lv-alert--info':'lv-sr-only'},message.value),
+  pending.value?h('div',{class:'lv-row'},[h('p',`A schedule save for ${pending.value.id} needs confirmation.`),button('Check schedule save',()=>attempt(send))]):null,
+  h('div',{class:'lv-row'},[current.value?button('All reports',()=>{current.value=null;draft.value=null;},!!draft.value):null,button('Refresh',()=>attempt(refresh),!!draft.value,current.value?'ghost':'neutral')]),
   current.value?[
    h('p',scheduleSummary(current.value)),
    h('p',current.value.next_due?`Next run: ${new Intl.DateTimeFormat(undefined,{dateStyle:'full',timeStyle:'long',timeZone:current.value.schedule?.zone||'UTC'}).format(new Date(current.value.next_due))}`:'No scheduled run'),
@@ -65,12 +74,12 @@ export function mountReportSchedules(account,subject){
    !draft.value?button('Edit schedule',edit,!!pending.value):h('div',{class:'lv-stack'},[
     h(LelloCheckbox,{label:'Schedule enabled',modelValue:draft.value.enabled,disabled:busy.value||!!pending.value||draft.value.kind==='none','onUpdate:modelValue':v=>draft.value.enabled=v}),
     h(LelloSelect,{label:'Repeat',options:[{value:'none',label:'None'},{value:'daily',label:'Daily'},{value:'interval',label:'Interval'}],modelValue:draft.value.kind,disabled:busy.value||!!pending.value,'onUpdate:modelValue':v=>{draft.value.kind=v;if(v==='none')draft.value.enabled=false;}}),
-    ...(draft.value.kind==='daily'?[input('Time','time','time'),input('Timezone (IANA)','zone'),h('p','Weekdays · none selected means every day'),...['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((day,i)=>h(LelloCheckbox,{label:day,modelValue:draft.value.weekdays.includes(i+1),disabled:busy.value||!!pending.value,'onUpdate:modelValue':checked=>draft.value.weekdays=checked?[...draft.value.weekdays,i+1]:draft.value.weekdays.filter(d=>d!==i+1)}))]:draft.value.kind==='interval'?[input('Interval in seconds','seconds','number'),h('p','Elapsed interval; first run is one interval after enabling or changing it.')]:[]),
+    ...(draft.value.kind==='daily'?[input('Time','time','time'),input('Timezone (IANA)','zone'),h('p',{class:'lv-muted'},'Weekdays · none selected means every day'),h('div',{class:'talia-weekdays'},['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((day,i)=>h(LelloCheckbox,{label:day,modelValue:draft.value.weekdays.includes(i+1),disabled:busy.value||!!pending.value,'onUpdate:modelValue':checked=>draft.value.weekdays=checked?[...draft.value.weekdays,i+1]:draft.value.weekdays.filter(d=>d!==i+1)})))]:draft.value.kind==='interval'?[input('Interval in seconds','seconds','number'),h('p',{class:'lv-muted'},'Elapsed interval; first run is one interval after enabling or changing it.')]:[]),
     h('p',current.value.destinations.length?`Scheduled runs send results to: ${current.value.destinations.join(', ')}`:'No delivery destinations configured. Enabling a schedule requires one.'),
-    h('div',{class:'lv-row'},[button('Save schedule',save,!!pending.value,'primary'),button('Cancel',()=>draft.value=null,!!pending.value)]),
-    h('p','Pausing affects future runs. Runs already started continue.')
+    h('div',{class:'lv-row'},[button('Save schedule',save,!!pending.value,'primary'),button('Cancel',()=>draft.value=null,!!pending.value,'ghost')]),
+    h('p',{class:'lv-muted'},'Pausing affects future runs. Runs already started continue.')
    ])
-  ]:rows.value.length?rows.value.map(row=>h('div',{class:'lv-row',key:row.id},[button(row.id,()=>attempt(async()=>{current.value=await rpc('schedule_get',{id:row.id});})),h('span',scheduleSummary(row))])):h('p','No reports configured.')
+  ]:rows.value.length?list():h(LelloState,{illustration:'empty',title:'No reports configured.',description:'Reports are created with MCP. Their schedules appear here.'})
  ]})}).mount('#report-schedules');
  window.addEventListener('hashchange',()=>{if(location.hash==='#reports'&&!draft.value)attempt(refresh);});
  if(location.hash==='#reports')attempt(refresh);

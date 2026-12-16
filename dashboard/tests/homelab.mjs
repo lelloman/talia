@@ -14,7 +14,7 @@ const server=spawn('python3',['-u','-m','http.server','0','--bind','127.0.0.1'],
 try{
  const port=Number(String((await once(server.stdout,'data'))[0]).match(/port (\d+)/)[1]);const origin=`http://127.0.0.1:${port}`;
  browser=await chromium.launch({headless:true});const page=await browser.newPage();
- await page.route('**/preview',r=>r.fulfill({contentType:'text/html',body:'<html><head><link rel="stylesheet" href="/dashboard/web/dist/chrome.css"><link rel="stylesheet" href="/dashboard/web/style.css"></head><body><div id="app"></div><template id="host-content"><section data-shell-page="dashboard"><div class="workspace-bar"><h1>Homelab overview</h1></div><div id="canvas" class="dashboard-canvas"></div></section><div id="agent-access" hidden></div></template><script src="/dashboard/shared/ui.js"></script></body></html>'}));
+ await page.route('**/preview',r=>r.fulfill({contentType:'text/html',body:'<html><head><link rel="stylesheet" href="/dashboard/web/dist/chrome.css"><link rel="stylesheet" href="/dashboard/web/style.css"></head><body><div id="app"></div><template id="host-content"><section data-shell-page="dashboard"><div class="workspace-bar"><h1>Homelab overview</h1></div><div id="canvas" class="dashboard-canvas"></div></section><section data-shell-page="settings"><div id="appearance"></div></section><div id="agent-access" hidden></div></template><script src="/dashboard/shared/ui.js"></script></body></html>'}));
  await page.goto(origin+'/preview');await page.evaluate(async()=>{const {mountChrome}=await import('/dashboard/web/dist/chrome.js');await mountChrome({name:'Operator'},{development:true});window.renderer=new (await import('/dashboard/web/renderer.js')).Renderer(document.querySelector('#canvas'),()=>{});});
  async function render(){await page.evaluate(({ui,definitions,state})=>renderer.render(TaliaUI.resolve(ui,state,{definitions,width:document.querySelector('#canvas').clientWidth})),{ui,definitions,state:JSON.parse(JSON.stringify(state))});}
  mkdirSync('.local/monitor-redesign',{recursive:true});
@@ -26,7 +26,7 @@ try{
   await page.screenshot({path:'.local/monitor-redesign/'+width+'-light.png',fullPage:true,animations:'disabled'});
  }
  await page.setViewportSize({width:1280,height:1080});await render();
- await page.getByRole('button',{name:/Change theme/}).click();await page.getByRole('button',{name:'Dark',exact:true}).click();
+ await page.evaluate(()=>location.hash='#settings');await page.getByRole('radio',{name:'Dark',exact:true}).check();await page.evaluate(()=>location.hash='#dashboard');
  await page.screenshot({path:'.local/monitor-redesign/1280-dark.png',fullPage:true,animations:'disabled'});
  data.targets[10].status='down';data.disks[0].free=6;data.cpu=null;snapshot();assert.equal(state.targets[0].name,'Pezzottify');await render();
  assert.equal(await page.getByText('● Unreachable',{exact:true}).count(),1);assert.equal(await page.getByText('Unavailable',{exact:true}).count(),1);

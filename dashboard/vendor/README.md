@@ -1,21 +1,25 @@
 # LelloDesign dependency
 
-Talìa consumes the latest committed Vue source snapshot, **e0016d2**
-(`e0016d27ce4ccd69bfea2cbec941597859505bf1`), packed on 2026-09-26.
-Upstream still declares package version **0.3.1**; the open-workspace update is
-unreleased, with 0.4.0 only a planned release. The archive filename includes the
-commit so it cannot be confused with the earlier 0.3.1 artifact.
+Talìa vendors the published package `@lelloman/lellodesign-vue` **0.7.1**
+(LelloDesign tag `vue-v0.7.1`) as `lellodesign-vue-0.7.1.tgz`. The file is the
+registry archive, byte for byte. Neither a sibling checkout nor registry
+credentials are needed to build Talìa.
 
 Source: https://fucina.homelab/lelloman/lellodesign
 
-Build from a clean export of that commit, run `npm ci` and `npm pack` in
-`packages/vue`, then copy the archive as `lellodesign-vue-e0016d2.tgz`.
-Prepack runs token generation, Vite and TypeScript checks. Vue stays external.
-No sibling checkout or private registry credential is needed to build Talìa.
-Do not modify generated package contents. Update the dependency and lockfile and
-rerun consumer browser checks on upgrade.
+| Digest | Value |
+| --- | --- |
+| SHA-1 (npm `shasum`) | `745f96b8de5a6ac042450335c275d109522aba3c` |
+| SHA-256 | `6dbb19089ccdad2f8cd0c43fd3169be3b9c3a5f363fc7c35775f544c0ab5d0f5` |
 
-The web bundler emits Inter into `dist/fonts`; the deployment packager preserves
-the font and OFL license, and the server serves WOFF2 with its correct MIME type.
+To upgrade, run `npm pack @lelloman/lellodesign-vue@VERSION` on a workstation with
+registry access, compare the SHA-1 with the published `shasum`, put the archive
+here, point `dashboard/web/package.json` at it, run `npm install` in
+`dashboard/web`, and remove the previous archive. Read the upgrade guides in
+LelloDesign's `docs/upgrades` for every version crossed, then rerun the browser
+checks. Never modify the package contents. Vue stays external.
 
-Archive SHA-256: `962d74590ac5ad4ccf89a564a7f2f1f2d2f3f799a21dd525b975946f4374740c`.
+`dashboard/build-web.sh` emits the package fonts (Inter, Noto Serif Display Bold
+and JetBrains Mono) into `dashboard/web/dist/fonts` with the SIL Open Font
+License text of each. `deploy/package-web.py` ships that folder and the server
+serves the fonts as `font/woff2`.

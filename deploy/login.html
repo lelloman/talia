@@ -1,3 +1,5 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Talìa — Sign in</title>
-<style>body{font:18px system-ui;max-width:32rem;margin:15vh auto;padding:1rem}a{display:inline-block;padding:.7rem 1rem;background:#235b83;color:white;border-radius:.3rem;text-decoration:none}</style>
-<h1>Talìa</h1><p>Sign in with your LelloAuth account.</p><a href="/auth/login">Sign in with LelloAuth</a></html>
+<!doctype html><html lang="en" class="lello-theme lello-base" data-lello-theme="blue-light"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Talìa — Sign in</title>
+<link rel="icon" href="/assets/brand/favicon.svg"><link rel="stylesheet" href="/dashboard/web/dist/chrome.css">
+<script>let mode;try{mode=localStorage.getItem('talia.appearance');}catch{}if(mode==='dark'||mode!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.dataset.lelloTheme='blue-dark';</script>
+<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px;font-family:var(--ld-font-family,system-ui);box-sizing:border-box}main{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}main>*{margin:0}p{color:var(--ld-text-secondary)}</style>
+<main><img src="/assets/brand/brand.svg" alt="" width="64" height="64"><h1>Talìa</h1><p>Sign in with your LelloAuth account.</p><a class="lv-button lv-button--primary lv-button-link" href="/auth/login">Sign in with LelloAuth</a></main></html>

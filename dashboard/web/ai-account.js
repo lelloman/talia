@@ -14,7 +14,7 @@ export async function startAiAccount(account){
   $('ai-account-confirm-panel').hidden=!confirming;
   $('ai-account-identity').textContent=state.identity?.sub?`Account: ${state.identity.email||state.identity.name||''} (${state.identity.sub})`:'';
   $('ai-account-summary').textContent=`Model or class: ${state.model||'—'} · Server: ${state.origin||'—'}`;
-  root.querySelector('.ai-account-status').dataset.tone=state.error?'error':confirming?'warning':state.phase==='connected'?'success':'';
+  $('ai-account-status').dataset.tone=state.error?'error':confirming?'warning':state.phase==='connected'?'success':'';
   $('ai-account-connect').textContent=state.phase==='connected'?'Reconnect or change model':'Connect LelloAuth account';
   $('ai-account-disconnect').disabled=['unconfigured','disconnected'].includes(state.phase)&&!state.legacy?.configured;
   clearTimeout(timer);

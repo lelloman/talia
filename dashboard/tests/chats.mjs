@@ -98,7 +98,7 @@ try{
  await page.waitForFunction(()=>document.querySelectorAll('.talia-chat-item').length===1);
  await page.locator('.talia-chat-item').first().click();
  await page.getByText('Free space on /mnt/data is',{exact:false}).waitFor();
- await page.getByRole('button',{name:/Change theme/}).click();await page.getByRole('button',{name:'Dark',exact:true}).click();
+ await page.evaluate(()=>location.hash='#settings');await page.getByRole('radio',{name:'Dark',exact:true}).check();await page.evaluate(()=>location.hash='#chats');
  await page.waitForTimeout(300);await page.screenshot({path:'.local/chats/conversation-dark-1280.png'});
  await page.setViewportSize({width:390,height:800});
  await page.waitForTimeout(200);await page.screenshot({path:'.local/chats/conversation-dark-390.png'});
