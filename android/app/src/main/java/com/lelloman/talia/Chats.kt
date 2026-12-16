@@ -367,7 +367,8 @@ private fun ChatMarkdown(text: String) {
         val type = MaterialTheme.typography
         // Chat answers are conversational: headings use LelloDesign's title sizes,
         // never the serif headline styles, and code uses its monospaced face.
-        com.mikepenz.markdown.m3.Markdown(content = text, modifier = Modifier.fillMaxWidth(),
+        // Parsed before the first layout: an answer that grows later would push the last turn off screen.
+        com.mikepenz.markdown.m3.Markdown(markdownState = com.mikepenz.markdown.model.rememberMarkdownState(text, immediate = true), modifier = Modifier.fillMaxWidth(),
             typography = com.mikepenz.markdown.m3.markdownTypography(
                 h1 = type.titleLarge, h2 = type.titleMedium, h3 = type.titleSmall,
                 h4 = type.titleSmall, h5 = type.titleSmall, h6 = type.titleSmall,

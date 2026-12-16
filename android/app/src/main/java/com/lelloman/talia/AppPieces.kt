@@ -30,6 +30,11 @@ import com.lelloman.lellodesign.*
 @ReadOnlyComposable
 internal fun wideLayout(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 760.dp
 
+/** True when the window is too narrow for the text size to put words side by side, so they stack. */
+@Composable
+@ReadOnlyComposable
+internal fun tightLayout(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() / fontScale } < 340.dp
+
 /** Page gutters, for lists and dashboards that cannot sit in a LelloWorkspace. */
 @Composable
 @ReadOnlyComposable

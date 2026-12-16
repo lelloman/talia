@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +42,7 @@ internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() ->
 @Composable
 internal fun NameAndStatus(name: String, status: @Composable () -> Unit) {
     val title = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
-    if (LocalDensity.current.fontScale > 1.2f) {
+    if (tightLayout()) {
         Text(name, style = title)
         status()
     } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -176,7 +175,7 @@ internal fun OverviewContent(data: JSONObject?, busy: Boolean, message: String?,
             tone = if (stale || entries.isEmpty()) LelloTone.Warning else if (down > 0) LelloTone.Error else if (unknown > 0) LelloTone.Warning else LelloTone.Success)
         val counts = listOf(up to "Reachable", down to "Unreachable", unknown to "Unknown")
         val figure = MaterialTheme.typography.titleLarge.copy(fontSize = 30.sp, lineHeight = 38.sp, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum")
-        if (LocalDensity.current.fontScale > 1.2f) {
+        if (tightLayout()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 counts.forEach { (count, label) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -185,7 +184,7 @@ internal fun OverviewContent(data: JSONObject?, busy: Boolean, message: String?,
                     }
                 }
             }
-        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             counts.forEachIndexed { index, (count, label) ->
                 if (index > 0) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
