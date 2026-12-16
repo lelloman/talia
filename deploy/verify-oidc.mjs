@@ -33,7 +33,7 @@ try{
  phase='restart';execFileSync('ssh',['homelab','docker compose -f /home/lelloman/homelab/talia/docker-compose.yml restart talia'],{stdio:'pipe'});
  const readyUntil=Date.now()+30000;while(Date.now()<readyUntil){try{if((await context.request.get(origin+'/healthz')).ok())break;}catch{}await page.waitForTimeout(500);}
  await page.reload();await page.getByText('Talìa is online',{exact:true}).waitFor({timeout:30000});await page.waitForFunction(id=>window.dashboardReport?.registration?.clientId===id,client);checks.push('OIDC session and client registration survive service restart');
- phase='logout';const saved=await context.cookies(origin);await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.getByRole('link',{name:'Sign in with LelloAuth'}).waitFor();
+ phase='logout';const saved=await context.cookies(origin);await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Sign out',exact:true}).click();await page.getByRole('link',{name:'Sign in with LelloAuth'}).waitFor();
  const stale=await browser.newContext();await stale.addCookies(saved);if((await stale.request.get(origin+'/auth/session')).status()!==401)throw Error('logged-out cookie replay accepted');await stale.close();checks.push('logout invalidates the server session and old cookie replay');
  phase='SSO sign-in';await signIn();checks.push('existing LelloAuth SSO can sign back in');
  phase='revocation';
