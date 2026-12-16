@@ -1,101 +1,85 @@
 # LelloDesign adoption
 
-The web host uses the actual `@lelloman/lellodesign-vue` components, built from
-LelloDesign commit
-`e0016d27ce4ccd69bfea2cbec941597859505bf1`, updated on 2026-09-26.
-This is the unreleased open-workspace snapshot; its manifest still says 0.3.1.
-The archive includes the approved Material Design 3 segmented buttons. See [provenance and upgrade instructions](../dashboard/vendor/README.md).
+The web host uses the published `@lelloman/lellodesign-vue` **0.7.1** components.
+The archive is vendored, so neither a sibling checkout nor registry credentials
+are needed to build Talìa; see
+[provenance and upgrade instructions](../dashboard/vendor/README.md).
 Vue 3.5.13 and the archive are locked by `dashboard/web/package-lock.json`.
-Neither the sibling checkout nor registry credentials are needed to build Talìa.
 
-The product uses Blue light/dark semantic palettes and these library components:
+The product uses the Blue light/dark palettes and these library components:
 
 | Responsibility | Component |
 | --- | --- |
-| Theme and scoped native control styling | LelloTheme |
-| Desktop sidebar/rail, mobile drawer, neutral header divider | LelloScaffold |
-| Account identity at the navigation foot | LelloAccount |
-| Account details and sign-out dialog | LelloDialog, LelloButton |
+| Theme, fonts and the `lv-*` control classes | LelloTheme |
+| Desktop sidebar/rail, mobile drawer, page header | LelloScaffold |
+| Account identity at the navigation foot | LelloAccount, LelloDialog |
+| Sign-out beside the account, with confirmation | LelloSignOutButton |
 | Connection dot and accessible state label | LelloConnectionStatus |
-| Light, Dark and System appearance | LelloThemeSelector |
-| Single-choice CPU history range | LelloSegmentedControl |
-| Open settings, sharing, users and alerts sections | LelloSection |
+| Light, Dark and System appearance; CPU history range | LelloSegmentedControl |
+| Page sections around retained nodes | LelloSection |
+| Empty states and the chat introduction | LelloState |
+| Work in progress | LelloLoader |
+| New chat and other actions | LelloButton, LelloFab (phone) |
+| Report list on phones, run status | LelloList, LelloBadge |
 
-Application navigation exposes Dashboard, Settings, permitted Alerts, and
-admin-only Sharing and Users. This navigation is separate from the screens and
-navigation authored inside a saved Dashboard. The sidebar is 208px expanded or
-80px collapsed; below 760 CSS pixels it becomes a drawer. These dimensions and
-motion behavior come from the library. The real Talìa logo remains distinct from
-the shared account avatar. Account identity is never placed in the app header.
+Markup retained outside Vue uses the matching library classes (`lv-field`,
+`lv-input`, `lv-check`, `lv-button`, `lv-list`, `lv-table`, `lv-alert`).
+`dashboard/web/style.css` holds only Talìa's layout and the dashboard canvas, and
+takes every color, radius and text size from tokens.
 
-Appearance and desktop collapse preference persist locally. System appearance
-responds to OS changes. Host navigation, resizing, sidebar collapse and theme
-changes retain the dashboard DOM island, its Worker, ViewModel and subscriptions.
-Dashboard Reload/Restart keep their existing explicit semantics. Sharing drafts
-are retained per dashboard during navigation and background catalog polling;
-the original access revision remains attached to a draft, so external changes
-produce a save conflict rather than silently overwriting them. Discard changes
-restores the current saved policy. Server permissions remain authoritative.
+## Look
 
-The source of connection state is the engine transport; before a dashboard is
-loaded it is account catalog connectivity. A static semantic dot is always
-available in the header, with its label on hover, keyboard focus or tap. Engine
-reconnection announcements remain available to assistive technology.
+Noto Serif Display Bold is used for the product name, page titles and dialog
+titles; everything else is Inter, and JetBrains Mono is for code in chat answers.
+Route titles appear in the header and are not repeated in content. The header
+holds the page's primary action, if it has one, and the connection dot. Status is
+a dot and a word. Solid red appears only in the confirmation of a deletion. The
+Talìa logo is the product mark and stays distinct from the account avatar.
 
-Dashboard, Alerts and Users use fluid operational workspaces with no global
-editorial width cap. The library supplies 32 px desktop and 16 px mobile gutters
-and 24/20 px desktop/mobile header titles and 20 px section titles. Settings and Sharing use locally constrained
-640 px task groups with fields up to 480 px; explanatory prose uses a 72ch limit.
-The host uses the library's `lv-workspace` helper. This follows upstream's product
-layout families instead of applying the editorial 1120 px width to every page.
+Dashboard, Alerts, Users and Reports fill the workspace. Settings and Sharing are
+640 px task groups with fields up to 480 px; prose is limited to 72ch. The sidebar
+is 232 px expanded or 80 px collapsed, and below 760 CSS pixels it is a drawer.
 
-The declarative `SegmentedControl` node groups selected Button choices under an
-accessible label. The web renderer mounts the actual LelloDesign Vue component
-and maps selection to the existing VM actions. The library owns markup, keyboard
-behavior and styling; Talìa owns state, chart data and placement. Removed controls
-are unmounted, and distinct radio names isolate multiple dashboard controls.
-Other native HTML controls inherit scoped library styles; charts use theme tokens.
+## Navigation and appearance
 
-## Verification and remaining clients
+Navigation exposes Dashboard, Chats, Settings, permitted Alerts, and the
+admin-only pages. It is separate from the screens and navigation authored inside a
+saved dashboard. Account identity is never placed in the header.
 
-`dashboard/tests/access.mjs` exercises the actual Rust/OIDC boundary and checks
-shared shell rendering, runtime identity retention, sharing draft preservation,
-keyboard appearance selection, theme persistence/System changes, reduced motion,
-mobile drawer account placement, resizing and narrow viewport overflow. Wide-screen checks cover 1920 px in light/dark,
-expanded/collapsed navigation, aligned 64 px headers, fluid workspace width and
-24 px titles. Settings fields remain locally bounded at 480 px and unsaved client
-settings survive viewport changes. Existing
-VM, renderer, responsive layout, delivery and update tests remain regression checks.
+Appearance is the first section in Settings. It and the sidebar state persist in
+the browser; System follows the OS. The connection dot reports the engine
+transport, or account catalog connectivity before a dashboard is loaded. Its
+label appears on hover, keyboard focus or tap.
 
-This adoption covers the authenticated web shell. The server-rendered sign-in
-landing page remains a small independent page; LelloAuth owns the authentication
-screens. Native Android has not yet adopted the Compose library. Its next design
-pass should consume LelloDesign Compose and the same Blue color family, account
-placement and responsive scaffold rules while retaining native Views and the
-shared dashboard language. Do not embed the web shell in a WebView.
+## Retained runtime
 
-## Open-workspace upgrade
+Host navigation, resizing, sidebar collapse and theme changes retain the dashboard
+DOM island, its Worker, ViewModel and subscriptions. Reload and Restart keep their
+explicit semantics. The dirty-edit guard is checked again immediately before a
+runtime is replaced, so edits made while a switch is loading are preserved.
+Sharing drafts are retained per dashboard during navigation and catalog polling;
+the original access revision stays attached, so external changes produce a save
+conflict. Server permissions remain authoritative.
 
-Inter is bundled locally with its OFL license. Settings, Sharing, Users and Alerts
-use actual `LelloSection` components around retained form nodes; route titles
-appear in the scaffold header instead of being repeated in content. The selected
-dashboard name remains a useful section heading. Navigation focus moves to the
-retained page region, and alert polling follows page visibility. The library owns
-the neutral surfaces, navigation selection, control corners and section rules.
-Browser checks verify font loading through the production asset packager, 208 px
-sidebar, open sections, responsive light/dark layout and retained runtime state.
+## Authored dashboards
 
-The consumer browser suite also exposed a late-edit race during dashboard library
-fetching. The host now rechecks the dirty-edit guard immediately before replacing
-the runtime, preserving edits made while a switch is loading.
+`renderer.js` draws the dashboard language with the same tokens: cards, buttons,
+tables, charts and status. The declarative `SegmentedControl` node mounts the
+library component and maps selection to the existing ViewModel actions. Removed
+controls are unmounted, and distinct radio names isolate multiple controls. Chart
+series use the primary and warning colors, as on Android.
 
-## Deployment — 2026-09-26
+## Sign-in page
 
-Image: `registry.homelab:5000/talia:lellodesign-e0016d2-20260926`, digest
-`sha256:c201b83dad192fe7c5f0b2e9509a26de84384e87e5884f378fa03eb646b8b7e9`.
-Built from the working tree, including the previous report and Telegram changes.
-Compose override: `/tmp/talia-lellodesign-e0016d2-20260926.yml` on homelab.
-Future base-Compose `latest` deployments must include these changes.
-Both pre-upgrade SQLite backups passed integrity checks. The complete
-`dashboard/tests/access.mjs` real-browser suite passed, including the production
-font response/MIME type, unique section labels and late-edit preservation checks.
+`deploy/login.html` is compiled into the server. It links the bundled
+`dist/chrome.css` and follows the saved appearance. LelloAuth owns the
+authentication screens themselves.
+
+## Verification
+
+`dashboard/tests/access.mjs` exercises the real server and OIDC boundary. It
+checks the shell, runtime identity retention, sharing drafts, keyboard appearance
+selection, theme persistence, reduced motion, the mobile drawer, narrow overflow,
+1920 px layouts, and the three fonts, their MIME type and licences through the
+production asset packager. The host, chat, report, monitoring and renderer
+suites in `dashboard/tests` cover the remaining screens.
