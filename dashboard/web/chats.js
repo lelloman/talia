@@ -1,6 +1,6 @@
 // Administrator chat with Talìa's read-only investigation tools (server-owned sessions).
 import {createApp,h,ref,computed,nextTick,watch} from 'vue';
-import {LelloButton,LelloTextarea,LelloInput,LelloAlert,LelloBadge,LelloConfirmDialog} from '@lelloman/lellodesign-vue';
+import {LelloButton,LelloTextarea,LelloInput,LelloAlert,LelloBadge,LelloConfirmDialog,LelloFab,LelloLoader,LelloState} from '@lelloman/lellodesign-vue';
 import MarkdownIt from 'markdown-it';
 
 // Answers come from a model reading monitoring data: render Markdown, never HTML.
@@ -89,15 +89,15 @@ export function mountChats(account,subject){
  const message=r=>h('li',{class:'talia-chat-turn',key:r.id},[
   h('div',{class:'talia-chat-question'},[h('p',r.text),r.report?h('p',{class:'talia-chat-meta'},'Report run '+r.report):null]),
   r.status==='done'?h('div',{class:'talia-chat-answer talia-chat-markdown',innerHTML:renderAnswer(r.answer)}):
-  active(r)?h('div',{class:'talia-chat-answer talia-chat-working',role:'status','aria-live':'polite'},[
-   h('p',{class:'talia-chat-working-title'},[h('span',{class:'talia-chat-spinner','aria-hidden':'true'}),r.status==='queued'?'Waiting to start…':'Investigating…']),
-   r.steps?.length?h('ul',{class:'talia-chat-steps'},r.steps.map((s,i)=>h('li',{key:i,class:s.done?'done':'current'},s.label))):null]):
+  active(r)?h('div',{class:'talia-chat-answer talia-chat-working'},[
+   h(LelloLoader,{label:r.status==='queued'?'Waiting to start…':'Investigating…'}),
+   r.steps?.length?h('ul',{class:'talia-chat-steps','aria-live':'polite'},r.steps.map((s,i)=>h('li',{key:i,class:s.done?'done':'current'},s.label))):null]):
   h('div',{class:'talia-chat-answer'},[
    h(LelloAlert,{tone:r.status==='stopped'?'info':'error'},{default:()=>r.status==='stopped'?'Stopped before an answer was ready.':r.status==='cancelled'?'Cancelled.':(r.error||'The investigation failed.')}),
-   h(LelloButton,{variant:'ghost',onClick:()=>again(r)},{default:()=>'Try again'})])
+   h(LelloButton,{variant:'neutral',onClick:()=>again(r)},{default:()=>'Try again'})])
  ]);
  const list=()=>h('nav',{class:'talia-chat-list','aria-label':'Chats'},[
-  h(LelloButton,{variant:'primary',class:'talia-chat-new',onClick:startNew},{default:()=>'New chat'}),
+  h(LelloFab,{label:'New chat',class:'lv-phone-only talia-fab',onClick:startNew}),
   sessions.value.length?h('ul',sessions.value.map(s=>h('li',{key:s.id},h('button',{class:['talia-chat-item',{selected:s.id===current.value}],'aria-current':s.id===current.value?'true':null,onClick:()=>open(s.id)},[
    h('span',{class:'talia-chat-item-title'},s.title),
    h('span',{class:'talia-chat-item-meta'},[s.running?h(LelloBadge,{tone:'info'},{default:()=>'Running'}):null,h('span',when(s.updated))])])))):
@@ -114,9 +114,7 @@ export function mountChats(account,subject){
     running.value?h(LelloButton,{variant:'neutral',onClick:stop,disabled:busy.value},{default:()=>'Stop'}):null,
     h(LelloButton,{variant:'ghost',onClick:()=>title.value=session.value?.title||''},{default:()=>'Rename'}),
     h(LelloButton,{variant:'ghost',onClick:()=>confirmDelete.value=true},{default:()=>'Delete'})]):null]),
-  h('ol',{class:'talia-chat-log'},requests.value.length?requests.value.map(message):[h('li',{class:'talia-chat-intro'},[
-   h('h3','Ask Talìa about your homelab'),
-   h('p','Talìa can read current monitoring values, history, alerts and report runs, and query approved diagnostic sources. It never changes anything.')])]),
+  h('ol',{class:'talia-chat-log'},requests.value.length?requests.value.map(message):[h('li',{class:'talia-chat-intro'},h(LelloState,{title:'Ask Talìa about your homelab',description:'Talìa can read current monitoring values, history, alerts and report runs, and query approved diagnostic sources. It never changes anything.'}))]),
   attached.value&&!current.value?h('div',{class:'talia-chat-attachment'},[h(LelloBadge,{tone:'info'},{default:()=>'Report run '+attached.value}),
    h(LelloButton,{variant:'ghost',onClick:()=>{attached.value=null;draft.value='';store.set(pendingKey(),null);unsent.value=null;location.hash='#reports';}},{default:()=>'Cancel'})]):null,
   error.value?h(LelloAlert,{tone:'error',class:'talia-chat-error'},{default:()=>error.value}):null,
@@ -128,6 +126,7 @@ export function mountChats(account,subject){
    message:'The conversation will be removed from your chats. Running work stops.',confirmLabel:'Delete chat',danger:true,onConfirm:remove})]);
  createApp({render:()=>forbidden.value?h(LelloAlert,{tone:'warning',title:'Chat unavailable'},{default:()=>'Chat requires administrator access.'}):
   h('div',{class:['talia-chat',{'show-list':showList.value}]},[list(),conversation()])}).mount('#chats');
+ addEventListener('talia-new-chat',startNew);
  const enter=()=>{if(location.hash==='#chats'){refreshList();refreshSession();}};
  addEventListener('hashchange',enter);document.addEventListener('visibilitychange',()=>{if(!document.hidden)enter();});
  loadDraft();enter();schedule();

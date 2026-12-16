@@ -48,6 +48,8 @@ try{
  browser=await chromium.launch({headless:true,channel:'chromium',args:['--ignore-certificate-errors']});const admin=await browser.newContext({ignoreHTTPSErrors:true}),viewer=await browser.newContext({ignoreHTTPSErrors:true});await admin.addCookies([{name:'fixture_admin',value:'1',url:issuer}]);
  async function login(context){const p=await context.newPage();await p.goto(origin);await p.getByRole('link',{name:'Sign in with LelloAuth'}).click();await p.waitForFunction(()=>['Administrator','Viewer'].includes(document.querySelector('#account-role')?.textContent));return p;}
  const a=await login(admin),v=await login(viewer);await v.getByRole('heading',{name:'No dashboards available yet'}).waitFor();assert.equal(await v.locator('#sharing').isVisible(),false);
+ // Appearance lives in Settings; the hash reaches it with the sidebar or the drawer.
+ async function appearance(p,mode){await p.evaluate(()=>{location.hash='#settings';});await p.getByRole('radio',{name:mode,exact:true}).check();}
  const api=(p,body)=>p.evaluate(async body=>(await(await fetch('/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json()),body);
  // Actual HTTPS worker and server registration; only the vendor push subscription is a fixture.
  await admin.grantPermissions(['notifications'],{origin});
@@ -209,7 +211,7 @@ try{
  await a.waitForFunction(()=>window.dashboardReport?.registration?.connected);await a.locator('.lv-sidebar a[href="#sharing"]').click();// Shared components must retain the live runtime and unsaved sharing form.
  const liveId=await a.evaluate(()=>window.dashboardReport.registration.liveInstanceId);
  await a.locator('#share-public').check();
- await a.getByRole('button',{name:'Change theme: System',exact:true}).click();await a.getByRole('button',{name:'Dark',exact:true}).click();
+ await appearance(a,'Dark');
  assert.equal(await a.locator('.lello-theme').getAttribute('data-lello-theme'),'blue-dark');
  await a.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
  await a.waitForFunction(()=>Math.round(document.querySelector('.lv-sidebar').getBoundingClientRect().width)===80);
@@ -217,9 +219,10 @@ try{
  await a.waitForTimeout(10500);assert.equal(refreshCounts.get('admin'),1);assert.equal(refreshCounts.get('viewer'),1);assert.ok((await admin.cookies()).find(c=>c.name==='__Host-talia-session').expires-Date.now()/1000>29*86400);assert.equal(await a.locator('#share-public').isChecked(),true);
  assert.equal(await a.evaluate(()=>window.dashboardReport.registration.liveInstanceId),liveId);
  await a.emulateMedia({reducedMotion:'reduce'});assert.equal(await a.locator('.lv-scaffold').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');await a.getByRole('button',{name:'Expand sidebar',exact:true}).click();
- await a.getByRole('button',{name:'Change theme: Dark',exact:true}).click();await a.keyboard.press('Home');await a.keyboard.press('Enter');
+ await a.locator('.lv-sidebar a[href="#settings"]').click();await a.getByRole('radio',{name:'Dark',exact:true}).focus();await a.keyboard.press('ArrowLeft');
  assert.equal(await a.locator('.lello-theme').getAttribute('data-lello-theme'),'blue-light');
- assert.equal(await a.getByRole('button',{name:'Change theme: Light',exact:true}).evaluate(e=>e===document.activeElement),true);
+ assert.equal(await a.getByRole('radio',{name:'Light',exact:true}).evaluate(e=>e.checked&&e===document.activeElement),true);
+ await a.locator('.lv-sidebar a[href="#sharing"]').click();
  await a.locator('#share-public').check();await a.locator('#save-sharing').click();await a.getByText('Dashboard sharing saved.',{exact:true}).waitFor();
  await v.locator('#refresh-dashboards').click();await v.waitForFunction(()=>window.dashboardReport?.registration?.connected&&window.dashboardReport.state.history.length>0);assert.equal(await v.evaluate(()=>window.taliaViewer),true);
  await v.locator('#make-default').click();await v.getByText('New clients will open this dashboard automatically.',{exact:true}).waitFor();
@@ -230,21 +233,25 @@ try{
  await v.setViewportSize({width:390,height:844});assert.equal(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);mkdirSync('.local/access-verification',{recursive:true});await v.getByRole('button',{name:'Open navigation',exact:true}).click();assert.equal(await v.locator('.lv-drawer .lv-account').count(),1);assert.equal(await v.locator('.lv-header .lv-account').count(),0);await v.keyboard.press('Escape');await v.screenshot({path:'.local/access-verification/viewer-mobile.png',fullPage:true});await a.locator('.lv-sidebar a[href="#dashboard"]').click();await a.locator('[data-shell-page=dashboard]').waitFor({state:'visible'});await a.screenshot({path:'.local/access-verification/admin-desktop.png',fullPage:true});
  // The production asset packager must preserve the bundled font, not silently fall back.
  await a.evaluate(()=>document.fonts.ready);
- const fontUrl=await a.evaluate(()=>performance.getEntriesByType('resource').find(r=>r.name.endsWith('.woff2'))?.name);
- assert.ok(fontUrl,'Inter font requested');
- const fontResponse=await a.request.get(fontUrl);assert.equal(fontResponse.status(),200);assert.equal(fontResponse.headers()['content-type'],'font/woff2');
- assert.ok(await a.evaluate(()=>document.fonts.check('16px Inter')));
+ await a.evaluate(()=>document.fonts.load('14px "JetBrains Mono"'));
+ const fontUrls=await a.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name).filter(n=>n.endsWith('.woff2')));
+ for(const name of ['InterVariable','NotoSerifDisplay-Bold','JetBrainsMonoVariable']){
+  const url=fontUrls.find(u=>u.includes(name));assert.ok(url,name+' requested');
+  const response=await a.request.get(url);assert.equal(response.status(),200);assert.equal(response.headers()['content-type'],'font/woff2');
+ }
+ for(const licence of ['OFL.txt','NotoSerifDisplay-OFL.txt','JetBrainsMono-OFL.txt'])assert.match(readFileSync(tmp+'/web/dashboard/web/dist/fonts/'+licence,'utf8'),/SIL Open Font License/i);
+ assert.ok(await a.evaluate(()=>['16px Inter','700 26px "Noto Serif Display"','14px "JetBrains Mono"'].every(font=>document.fonts.check(font))));
  assert.equal(await a.locator('[data-shell-page=settings] > h1').count(),0);
  assert.ok(await a.locator('[data-shell-page=settings] .lv-section').count()>=6);
  const sectionLabels=await a.locator('.lv-section').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-labelledby')));assert.equal(new Set(sectionLabels).size,sectionLabels.length);
- assert.equal(Math.round(await a.locator('.lv-sidebar').evaluate(e=>e.getBoundingClientRect().width)),208);
+ assert.equal(Math.round(await a.locator('.lv-sidebar').evaluate(e=>e.getBoundingClientRect().width)),232);
  // Current LelloDesign: fluid operations, local form widths, aligned headers.
  const layoutLiveId=await a.evaluate(()=>window.dashboardReport.registration.liveInstanceId);
  await a.setViewportSize({width:1920,height:1080});
  for(const mode of ['Dark','Light']){
-  await a.getByRole('button',{name:/^Change theme:/}).click();await a.getByRole('button',{name:mode,exact:true}).click();
+  await appearance(a,mode);await a.locator('.lv-sidebar a[href="#dashboard"]').click();
   const layout=await a.evaluate(()=>{const main=document.querySelector('.lv-main'),host=document.querySelector('.talia-host'),header=document.querySelector('.lv-header'),side=document.querySelector('.lv-sidebar-heading');return {width:host.getBoundingClientRect().width,available:main.clientWidth-parseFloat(getComputedStyle(main).paddingLeft)-parseFloat(getComputedStyle(main).paddingRight),header:header.getBoundingClientRect().height,side:side.getBoundingClientRect().height,title:getComputedStyle(document.querySelector('.lv-header>strong')).fontSize};});
-  assert.ok(layout.width>1400);assert.ok(Math.abs(layout.width-layout.available)<2);assert.equal(layout.header,64);assert.equal(layout.side,64);assert.equal(layout.title,'24px');
+  assert.ok(layout.width>1400);assert.ok(Math.abs(layout.width-layout.available)<2);assert.equal(layout.header,64);assert.equal(layout.side,64);assert.equal(layout.title,'26px');
   await a.screenshot({path:'.local/access-verification/wide-'+mode.toLowerCase()+'.png',fullPage:true,animations:'disabled'});
  }
  await a.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
@@ -294,9 +301,9 @@ try{
  assert.equal(await a.evaluate(()=>window.dashboardReport.registration.liveInstanceId),beforeLateEdit);
  await a.unroute('**/dashboard/shared/vm.js');await a.evaluate(()=>window.talia.reload());
  // System appearance follows OS changes without replacing the runtime.
- await v.getByRole('button',{name:'Change theme: System',exact:true}).click();await v.getByRole('button',{name:'Dark',exact:true}).click();
+ await appearance(v,'Dark');await v.evaluate(()=>{location.hash='#dashboard';});
  await v.reload();await v.waitForFunction(()=>window.dashboardReport?.registration?.connected);assert.equal(await v.locator('.lello-theme').getAttribute('data-lello-theme'),'blue-dark');
- await v.getByRole('button',{name:'Change theme: Dark',exact:true}).click();await v.getByRole('button',{name:'System',exact:true}).click();await v.emulateMedia({colorScheme:'dark'});await v.waitForFunction(()=>document.querySelector('.lello-theme').dataset.lelloTheme==='blue-dark');
+ await appearance(v,'System');await v.evaluate(()=>{location.hash='#dashboard';});await v.emulateMedia({colorScheme:'dark'});await v.waitForFunction(()=>document.querySelector('.lello-theme').dataset.lelloTheme==='blue-dark');
  await v.emulateMedia({colorScheme:'light'});await v.waitForFunction(()=>document.querySelector('.lello-theme').dataset.lelloTheme==='blue-light');
  await v.getByRole('button',{name:'Open navigation',exact:true}).click();await v.setViewportSize({width:1280,height:900});await v.waitForFunction(()=>!document.querySelector('.lv-drawer').open);assert.equal(await v.locator('.lv-sidebar .lv-account').count(),1);
  await v.setViewportSize({width:320,height:760});assert.equal(await v.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -316,5 +323,5 @@ try{
  execFileSync('python3',['-c',"import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('UPDATE user_agent_keys SET expires=0 WHERE id=?',(sys.argv[2],)); c.commit()",tmp+'/engine.db',expiring.id]);
  assert.equal((await mcp(expiring.key,'tools/list')).status(),401);
  const logoutKey=await api(a,{op:'agentKeyCreate'});await a.evaluate(()=>fetch('/auth/logout',{method:'POST'}));assert.equal((await mcp(logoutKey.key,'tools/list')).status(),401);
-  console.log(JSON.stringify({passed:true,checks:['dedicated AI account device connection, identity confirmation, reload, disconnect and viewer isolation','web Telegram delivery settings, retired credentials rejected, viewer isolation','server-side report authoring, preview execution and retained HTML over HTTP MCP','fullscreen retains live dashboard and monitoring selection preserves dirty edits','browser Web Push enrollment, disable, endpoint rejection, viewer isolation and real worker authenticated detail fetch','HTTP MCP engine read and key-scoped subscriptions survive reconnect','HTTP MCP live inspect/execute/reload and dirty guards','browser remains signed in past initial token expiry with rotated refresh token','persistent 30-day HttpOnly session cookie','official SDK HTTP MCP authoring with user-attributed audit','HTTP MCP initialize/list/call','one-time key UI and clipboard configuration','navigation during key creation revokes the unseen key','expiry/revocation/logout enforcement','viewer MCP isolation','Origin/protocol validation','LelloDesign e0016d2 open 1920px workspace, 64px headers, bounded fields, increased text and mobile layout','theme and sidebar preserve live runtime','polling preserves sharing drafts','keyboard theme focus','mobile account placement','real OIDC boundary with local provider','viewer starts empty','admin shares from shell','viewer loads public dashboard','server rejects writes and config','account default opens on new installation','reload retains selection','mobile layout fits viewport','unsharing blocks active viewer']}));
+  console.log(JSON.stringify({passed:true,checks:['dedicated AI account device connection, identity confirmation, reload, disconnect and viewer isolation','web Telegram delivery settings, retired credentials rejected, viewer isolation','server-side report authoring, preview execution and retained HTML over HTTP MCP','fullscreen retains live dashboard and monitoring selection preserves dirty edits','browser Web Push enrollment, disable, endpoint rejection, viewer isolation and real worker authenticated detail fetch','HTTP MCP engine read and key-scoped subscriptions survive reconnect','HTTP MCP live inspect/execute/reload and dirty guards','browser remains signed in past initial token expiry with rotated refresh token','persistent 30-day HttpOnly session cookie','official SDK HTTP MCP authoring with user-attributed audit','HTTP MCP initialize/list/call','one-time key UI and clipboard configuration','navigation during key creation revokes the unseen key','expiry/revocation/logout enforcement','viewer MCP isolation','Origin/protocol validation','LelloDesign 0.7.1 open 1920px workspace, 64px headers, bounded fields, increased text and mobile layout','theme and sidebar preserve live runtime','polling preserves sharing drafts','keyboard theme focus','mobile account placement','real OIDC boundary with local provider','viewer starts empty','admin shares from shell','viewer loads public dashboard','server rejects writes and config','account default opens on new installation','reload retains selection','mobile layout fits viewport','unsharing blocks active viewer']}));
 }finally{await browser?.close();if(engine?.pid){try{process.kill(-engine.pid,'SIGTERM');}catch{}}proxy?.close();provider?.close();rmSync(tmp,{recursive:true,force:true});}

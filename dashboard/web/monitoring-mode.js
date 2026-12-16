@@ -62,12 +62,13 @@ export function startMonitoringMode(identity){
   $('playlist-add').disabled=!$('playlist-add-dashboard').options.length||settings.entries.length>=32;
   $('playlist-entries').replaceChildren(...settings.entries.map((entry,index)=>{
    const row=document.createElement('li'),name=document.createElement('span'),duration=document.createElement('input'),label=document.createElement('label');
+   row.className='talia-row';duration.className='lv-input lv-input--compact';label.className='lv-caption';
    name.textContent=entry.id+(catalog.includes(entry.id)?'':' (unavailable — skipped)');
    duration.type='number';duration.min='5';duration.max='3600';duration.step='1';duration.value=entry.seconds;duration.setAttribute('aria-label','Seconds for '+entry.id);
    duration.onchange=()=>{const n=Number(duration.value);if(!Number.isInteger(n)||n<5||n>3600){duration.value=entry.seconds;$('playlist-status').textContent='Duration must be a whole number from 5 to 3600 seconds.';return;}entry.seconds=n;persist();configure();};
    label.append('Seconds ',duration);row.append(name,label);
    for(const [text,delta] of [['Move up',-1],['Move down',1],['Remove',0]]){
-    const button=document.createElement('button');button.textContent=text;button.setAttribute('aria-label',text+' '+entry.id);button.disabled=delta===-1&&index===0||delta===1&&index===settings.entries.length-1;
+    const button=document.createElement('button');button.className='lv-button lv-button--ghost lv-button--compact';button.textContent=text;button.setAttribute('aria-label',text+' '+entry.id);button.disabled=delta===-1&&index===0||delta===1&&index===settings.entries.length-1;
     button.onclick=()=>{if(delta)[settings.entries[index],settings.entries[index+delta]]=[settings.entries[index+delta],settings.entries[index]];else settings.entries.splice(index,1);persist();configure();renderSettings();$('playlist-add-dashboard').focus();};row.append(button);
    }return row;
   }));

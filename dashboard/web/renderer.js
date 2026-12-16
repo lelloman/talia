@@ -8,31 +8,31 @@ function paintChart(canvas,p){
  if(canvas.width!==backingWidth||canvas.height!==backingHeight){canvas.width=backingWidth;canvas.height=backingHeight;}
  const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
  const css=getComputedStyle(canvas),color=(name,fallback)=>css.getPropertyValue(name).trim()||fallback;
- // Normalizes a theme color through the canvas so translucent fills can reuse it.
- const alpha=(value,a)=>{ctx.fillStyle='#000';ctx.fillStyle=value;const hex=/^#([0-9a-f]{6})$/i.exec(ctx.fillStyle);return hex?`rgba(${parseInt(hex[1].slice(0,2),16)},${parseInt(hex[1].slice(2,4),16)},${parseInt(hex[1].slice(4),16)},${a})`:null;};
  const finite=[...p.values,...(secondary||[])].filter(Number.isFinite),fixed=p.min!==undefined,min=fixed?p.min:Math.min(0,...finite),max=fixed?p.max:Math.max(1,...finite),span=max-min;
- ctx.font='11px '+(css.fontFamily||'system-ui, sans-serif');const x0=fixed?Math.max(37,...Array.from({length:5},(_,i)=>{const value=min+span*i/4;return ctx.measureText((Number.isInteger(value)?String(value):value.toFixed(1))+(p.unit||'')).width+8;})):4,x1=width-7,y0=9,y1=height-(fixed?25:5);
+ ctx.font='12px '+(css.fontFamily||'system-ui, sans-serif');const x0=fixed?Math.max(37,...Array.from({length:5},(_,i)=>{const value=min+span*i/4;return ctx.measureText((Number.isInteger(value)?String(value):value.toFixed(1))+(p.unit||'')).width+8;})):4,x1=width-7,y0=9,y1=height-(fixed?25:5);
  if(x1<=x0||y1<=y0)return;
  const y=value=>y1-(Math.min(max,Math.max(min,value))-min)/span*(y1-y0),x=i=>x0+i*(x1-x0)/Math.max(1,p.values.length-1);
- const primary=color('--ld-primary','#2563eb'),warning=color('--ld-warning','#b45309'),muted=color('--ld-text-secondary','#6b7280');
+ const primary=color('--ld-primary','#2563eb'),warning=color('--ld-warning','#b45309'),muted=color('--ld-text-muted','#5f6878');
  if(fixed){
   ctx.strokeStyle=color('--ld-border-subtle','#d1d5db');ctx.fillStyle=muted;ctx.lineWidth=1;ctx.textBaseline='middle';
-  for(let i=0;i<=4;i++){const value=min+span*i/4,at=Math.round(y(value))+.5;ctx.setLineDash(i?[2,3]:[]);ctx.beginPath();ctx.moveTo(x0,at);ctx.lineTo(x1,at);ctx.stroke();ctx.textAlign='right';ctx.fillText((Number.isInteger(value)?String(value):value.toFixed(1))+(p.unit||''),x0-6,at);}
-  ctx.setLineDash([]);ctx.textBaseline='alphabetic';if(p.startLabel){ctx.textAlign='left';ctx.fillText(p.startLabel,x0,height-4);}if(p.endLabel){ctx.textAlign='right';ctx.fillText(p.endLabel,x1,height-4);}
+  for(let i=0;i<=4;i++){const value=min+span*i/4,at=Math.round(y(value))+.5;ctx.beginPath();ctx.moveTo(x0,at);ctx.lineTo(x1,at);ctx.stroke();ctx.textAlign='right';ctx.fillText((Number.isInteger(value)?String(value):value.toFixed(1))+(p.unit||''),x0-6,at);}
+  ctx.textBaseline='alphabetic';if(p.startLabel){ctx.textAlign='left';ctx.fillText(p.startLabel,x0,height-4);}if(p.endLabel){ctx.textAlign='right';ctx.fillText(p.endLabel,x1,height-4);}
  }
  // Contiguous runs of samples; missing samples stay visible gaps.
  const runs=[];let run=null;
  p.values.forEach((value,i)=>{if(!Number.isFinite(value)){run=null;return;}if(!run)runs.push(run=[]);run.push([x(i),y(value)]);});
  const trace=()=>{ctx.beginPath();for(const r of runs)r.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));};
- const top=alpha(primary,.28),bottom=alpha(primary,0);
- if(top){const fill=ctx.createLinearGradient(0,y0,0,y1);fill.addColorStop(0,top);fill.addColorStop(1,bottom);ctx.fillStyle=fill;}else{ctx.fillStyle=primary;ctx.globalAlpha=.12;}
+ // A flat area, like LelloTimeChart.
+ ctx.fillStyle=primary;ctx.globalAlpha=.14;
  for(const r of runs){if(r.length<2)continue;ctx.beginPath();ctx.moveTo(r[0][0],y1);r.forEach(([px,py])=>ctx.lineTo(px,py));ctx.lineTo(r[r.length-1][0],y1);ctx.closePath();ctx.fill();}
- ctx.globalAlpha=1;ctx.lineWidth=1.75;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=primary;trace();ctx.stroke();
+ ctx.globalAlpha=1;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=primary;trace();ctx.stroke();
  const thresholdShown=Number.isFinite(p.threshold)&&p.threshold>=min&&p.threshold<=max;
  if(thresholdShown){
   const at=y(p.threshold);
   if(!secondary){ctx.save();ctx.beginPath();ctx.rect(0,0,width,at);ctx.clip();ctx.strokeStyle=warning;trace();ctx.stroke();ctx.restore();}
-  ctx.strokeStyle=warning;ctx.fillStyle=warning;ctx.lineWidth=1.25;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x0,at);ctx.lineTo(x1,at);ctx.stroke();ctx.setLineDash([]);ctx.textAlign='right';ctx.textBaseline='alphabetic';ctx.fillText(p.threshold+(p.unit||'')+' high',x1-4,Math.max(12,at-4));
+  ctx.strokeStyle=warning;ctx.fillStyle=warning;ctx.lineWidth=1.25;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x0,at);ctx.lineTo(x1,at);ctx.stroke();ctx.setLineDash([]);ctx.textAlign='right';ctx.textBaseline='alphabetic';
+  // The label stands on its own patch of the card, so a grid line does not cross it.
+  const label=p.threshold+(p.unit||'')+' high',base=Math.max(12,at-4),wide=ctx.measureText(label).width;ctx.fillStyle=color('--ld-surface','#fff');ctx.fillRect(x1-wide-8,base-11,wide+8,13);ctx.fillStyle=warning;ctx.fillText(label,x1-4,base);
  }
  // Peak samples share the average time axis and retain their own missing-data gaps.
  if(secondary){ctx.strokeStyle=warning;ctx.lineWidth=1.75;ctx.beginPath();let connected=false;secondary.forEach((value,i)=>{if(!Number.isFinite(value)){connected=false;return;}if(connected)ctx.lineTo(x(i),y(value));else ctx.moveTo(x(i),y(value));connected=true;});ctx.stroke();secondary.forEach((value,i)=>{if(Number.isFinite(value)){ctx.beginPath();ctx.arc(x(i),y(value),1.5,0,Math.PI*2);ctx.fillStyle=warning;ctx.fill();}});}
