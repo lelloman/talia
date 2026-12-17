@@ -51,6 +51,26 @@ internal fun NameAndStatus(name: String, status: @Composable () -> Unit) {
     }
 }
 
+/** Asks first: signing in again needs the browser, and signing out also ends remote access. */
+@Composable
+private fun SignOutButton(connection: NativeConnection) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var confirmed by remember { mutableStateOf(false) }
+    // The connection ignores a sign-out during its background refresh, so a confirmed one waits for it.
+    LaunchedEffect(confirmed, connection.busy) {
+        if (confirmed && !connection.busy) {
+            confirmed = false; asking = false
+            connection.signOut()
+        }
+    }
+    LelloOutlinedButton({ asking = true }, enabled = !connection.busy) { Text("Sign out") }
+    if (asking) LelloConfirmDialog("Sign out?", confirmLabel = "Sign out", dismissLabel = "Cancel",
+        onConfirm = { confirmed = true }, onDismiss = { asking = false }, busy = confirmed) {
+        Text("You will need to sign in again to see your services and reports.")
+        if (connection.gateway.enrolled) Text("Access away from home will also be turned off.")
+    }
+}
+
 @Composable
 internal fun ConnectionPanel(connection: NativeConnection, openBrowser: (String) -> Unit) {
     var address by rememberSaveable(connection.server) { mutableStateOf(connection.server) }
@@ -72,7 +92,7 @@ internal fun ConnectionPanel(connection: NativeConnection, openBrowser: (String)
                     Muted("Signed in with LelloAuth")
                 }
             }
-            LelloOutlinedButton(connection::signOut, enabled = !connection.busy) { Text("Sign out") }
+            SignOutButton(connection)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Muted("Your services and reports, together. Sign in on home Wi-Fi to get started.")

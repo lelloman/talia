@@ -327,5 +327,8 @@ class DesignScreenshotTest {
             await("Pezzottify"); navigate("Automation"); await("coming next"); shot("automation")
             navigate("Settings"); await("Signed in with LelloAuth"); shot("settings"); toEnd(); shot("settings-end")
         }
+        app {
+            navigate("Settings"); await("Signed in with LelloAuth"); click("Sign out"); await("You will need to sign in again"); shot("sign-out"); click("Cancel")
+        }
     }
 }

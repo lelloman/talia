@@ -476,6 +476,7 @@ name the version and must move together. The palette stays `blue` and the Talìa
   the appearance selector come from the library. Dialogs are `LelloDialog` or
   `LelloConfirmDialog`. `AppPieces.kt` holds what the library leaves to the app: the non-clickable
   row panel, the lazy-list panel edge and the waiting-state icon.
+- Sign out in Settings asks first. A confirmed sign-out waits for a background refresh to finish.
 - From 760 dp wide the sidebar shows, reports and chats become table rows, and New chat and Run report
   sit in the page header. Phones use a two-line list, a round New chat button and an inline Run report.
 - An open report and an open run show Back in the header. Settings sits at the foot of the navigation.
