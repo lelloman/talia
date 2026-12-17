@@ -1,6 +1,6 @@
 # LelloDesign adoption
 
-The web host uses the published `@lelloman/lellodesign-vue` **0.7.1** components.
+The web host uses the published `@lelloman/lellodesign-vue` **0.8.0** components.
 The archive is vendored, so neither a sibling checkout nor registry credentials
 are needed to build Talìa; see
 [provenance and upgrade instructions](../dashboard/vendor/README.md).
@@ -29,8 +29,8 @@ takes every color, radius and text size from tokens.
 
 ## Look
 
-Noto Serif Display Bold is used for the product name, page titles and dialog
-titles; everything else is Inter, and JetBrains Mono is for code in chat answers.
+Literata SemiBold is used for the product name, page titles and dialog titles;
+everything else is Inter, and JetBrains Mono is for code in chat answers.
 Route titles appear in the header and are not repeated in content. The header
 holds the page's primary action, if it has one, and the connection dot. Status is
 a dot and a word. Solid red appears only in the confirmation of a deletion. The

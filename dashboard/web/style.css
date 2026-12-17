@@ -49,11 +49,6 @@ html,body{margin:0;height:100%}#app{min-height:100%}*{min-width:0}[hidden]{displ
  .lello-theme #user-list .lv-table-primary{white-space:normal;overflow-wrap:anywhere}
 }
 
-/* Single-choice selects: LelloDesign 0.7.1 leaves the browser's arrow against the rounded edge.
-   This belongs in the package; remove it once fixed there. The one grey reads on light, dark and
-   disabled fields; forced colors keep the native arrow. */
-@media not (forced-colors:active){.lello-theme select:not([multiple],[size]){appearance:none;padding-inline-end:36px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8596' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-position:right 12px center;background-size:16px;background-repeat:no-repeat}}
-
 /* Workspace toolbar: dashboard switcher on the left, quiet actions on the right. */
 .workspace-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
 .dashboard-switcher{display:flex;align-items:center;min-width:0}
