@@ -87,29 +87,5 @@ internal fun StateIcon(icon: ImageVector) {
     }
 }
 
-/** A dialog at elevation level 2, without Material's tonal tint. */
-@Composable
-internal fun TaliaDialog(title: String, onDismiss: () -> Unit, confirm: @Composable () -> Unit, content: @Composable () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    modifier = Modifier.lelloShadow(LelloElevation.level2, MaterialTheme.shapes.large),
-    shape = MaterialTheme.shapes.large,
-    containerColor = LocalLelloPalette.current["surface-raised"],
-    tonalElevation = 0.dp,
-    title = { Text(title) },
-    text = content,
-    confirmButton = confirm,
-    dismissButton = { LelloTextButton(onDismiss) { Text("Cancel") } },
-)
-
-/** Solid red, only for the confirm button of a destructive dialog. */
-@Composable
-internal fun DangerButton(onClick: () -> Unit, label: String) = Button(
-    onClick,
-    Modifier.heightIn(min = LelloDimensions.controlHeight),
-    shape = CircleShape,
-    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-) { Text(label) }
-
 /** Lines the words of a LelloTextButton up with the text above it. */
 internal fun Modifier.alignTextButton(): Modifier = offset(x = (-18).dp)

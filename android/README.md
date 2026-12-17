@@ -465,16 +465,17 @@ whose baseline is `paravoid-baselines/apk-9` (contract `51dac160…e024`, shell
 shells cannot be built from this revision onward.
 LelloDesign Compose moved from a sibling 0.3.0 checkout to the published 0.5.0 at the same time.
 
-## LelloDesign Compose 0.7.0
+## LelloDesign Compose 0.8.0
 
-The app and `dashboard/compose` use the published LelloDesign Compose 0.7.0; both Gradle files
+The app and `dashboard/compose` use the published LelloDesign Compose 0.8.0; both Gradle files
 name the version and must move together. The palette stays `blue` and the Talìa mark is unchanged.
 
 - The serif face appears only in the product name, page titles and dialog titles. Everything else
   uses the `title*`, `body*` and `label*` styles; do not use `headline*` for figures or sections.
 - Statuses are `LelloStatus`: a colored dot and a word. Cards, lists, tables, states, loaders and
-  the appearance selector come from the library. `AppPieces.kt` holds what the library leaves to
-  the app: the non-clickable row panel, the lazy-list panel edge, the dialog and its red confirm button.
+  the appearance selector come from the library. Dialogs are `LelloDialog` or
+  `LelloConfirmDialog`. `AppPieces.kt` holds what the library leaves to the app: the non-clickable
+  row panel, the lazy-list panel edge and the waiting-state icon.
 - From 760 dp wide the sidebar shows, reports and chats become table rows, and New chat and Run report
   sit in the page header. Phones use a two-line list, a round New chat button and an inline Run report.
 - An open report and an open run show Back in the header. Settings sits at the foot of the navigation.

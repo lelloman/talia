@@ -25,7 +25,9 @@ import com.lelloman.lellodesign.LelloOutlinedButton
 import com.lelloman.lellodesign.LelloSegmentedControl
 import com.lelloman.lellodesign.LelloSegmentedOption
 import com.lelloman.lellodesign.LelloSlider
+import com.lelloman.lellodesign.LelloStatus
 import com.lelloman.lellodesign.LelloTextStyles
+import com.lelloman.lellodesign.LelloTone
 import com.lelloman.lellodesign.LocalLelloPalette
 import org.json.JSONObject
 
@@ -197,12 +199,9 @@ private fun StatusNode(node: JSONObject, modifier: Modifier) {
         Text(text, modifier.then(live), color = palette["text-secondary"], style = LelloTextStyles.caption)
         return
     }
-    // LelloStatus's dot and word, but the text may wrap: authors put whole sentences here.
-    val dot = when (toneName) { "success", "warning", "error" -> palette["$toneName-border"]; else -> palette["border-control"] }
-    Row(modifier.then(live), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.padding(top = 5.dp).size(8.dp).background(dot, CircleShape))
-        Text(text, color = palette["text"], style = LelloTextStyles.caption)
-    }
+    LelloStatus(text, modifier.then(live), tone = when (toneName) {
+        "success" -> LelloTone.Success; "warning" -> LelloTone.Warning; "error" -> LelloTone.Error; else -> null
+    })
 }
 
 @Composable

@@ -215,8 +215,7 @@ internal fun ChatConversationScreen(connection: NativeConnection, openReports: (
                     if (chats.running) LelloOutlinedButton({ chats.stop() }, enabled = !chats.busy) { Text("Stop") }
                     if (!chats.open.isNullOrEmpty()) Box {
                         LelloIconButton({ menu = true }, "Chat actions") { Icon(Icons.Outlined.MoreVert, null) }
-                        DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.small, containerColor = palette["surface-raised"],
-                            tonalElevation = 0.dp, shadowElevation = LelloElevation.level1, border = lelloFloatingBorder()) {
+                        LelloDropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Rename") }, { menu = false; renaming = chats.title.orEmpty() })
                             DropdownMenuItem({ Text("Delete") }, { menu = false; deleting = true })
                         }
@@ -231,12 +230,14 @@ internal fun ChatConversationScreen(connection: NativeConnection, openReports: (
         Conversation(chats, Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner), openReports)
     }
     renaming?.let { name ->
-        TaliaDialog("Rename chat", { renaming = null },
-            confirm = { LelloButton({ if (name.isNotBlank()) { chats.rename(name.trim()); renaming = null } }) { Text("Save") } }) {
-            LelloTextField(name, { renaming = it.take(120) }, label = { Text("Chat title") })
-        }
+        LelloDialog({ renaming = null },
+            confirmButton = { LelloButton({ if (name.isNotBlank()) { chats.rename(name.trim()); renaming = null } }) { Text("Save") } },
+            dismissButton = { LelloTextButton({ renaming = null }) { Text("Cancel") } },
+            title = { Text("Rename chat") },
+            text = { LelloTextField(name, { renaming = it.take(120) }, label = { Text("Chat title") }) })
     }
-    if (deleting) TaliaDialog("Delete this chat?", { deleting = false }, confirm = { DangerButton({ deleting = false; chats.delete() }, "Delete chat") }) {
+    if (deleting) LelloConfirmDialog("Delete this chat?", confirmLabel = "Delete chat", dismissLabel = "Cancel",
+        onConfirm = { deleting = false; chats.delete() }, onDismiss = { deleting = false }, danger = true) {
         Text("The conversation will be removed from your chats. Running work stops.")
     }
 }
