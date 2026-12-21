@@ -5,7 +5,7 @@
   "dependencies": {
     "@lelloman/lellodesign-vue": "file:../vendor/lellodesign-vue-0.8.0.tgz",
     "markdown-it": "14.3.2",
-    "vue": "3.5.13"
+    "vue": "3.5.47"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.25.2"

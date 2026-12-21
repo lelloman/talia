@@ -10,7 +10,7 @@ COPY assets assets
 COPY deploy/package-web.py deploy/package-web.py
 RUN bash dashboard/build-web.sh && python3 deploy/package-web.py /web
 
-FROM rust:1.96-bookworm AS build
+FROM rust:1.99-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends libclang-dev pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY engine engine
