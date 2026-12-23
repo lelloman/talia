@@ -75,13 +75,20 @@ with `--metric farlab_sct_mirror_last_ok` and
 The publisher preserves existing live overrides on redeployment; update binding
 parameters explicitly to apply changed defaults.
 
-`ServiceDown` ignores targets on Boxo (`192.168.1.34`), penso1 (`192.168.1.45`, added
-2026-12-03) and penso2 (`192.168.1.54`, added 2026-12-22, powers off when idle) while
-idle-manager reports that node off, waking, suspending or
-suspended, and for five minutes after any of its state changes, so a five-minute
-idle suspend is not reported as its services being down. A failure while the node
-is settled awake still alerts, as does any target when the
-idle-manager metric is missing. Apply query-only changes from `rules.json` with
+`ServiceDown` ignores targets on the hosts idle-manager tracks (Boxo, penso1, penso2,
+gpu-server-rtx, strix-halo-01, strix-halo-02 and the workstation; the last four added
+2026-12-23) while it reports that node off, waking, suspending or suspended, and for
+five minutes after, so an idle suspend or power-off is not reported as its services
+being down. Changes between awake and idle do not count: a failure while the node is
+awake still alerts, as does any target when the idle-manager metric is missing. A host
+that dies unexpectedly is also reported as off by idle-manager, so it does not alert.
+
+The `DiskSpace*` rules keep using a host's last measurement, up to seven days old, while
+its exporter is unreachable. Otherwise each power-off would send a recovery and each
+wake a new alert for the same full disk. Once the exporter answers, only current
+values count.
+
+Apply query-only changes from `rules.json` with
 `update-queries.py`; it touches only collectors whose query differs:
 
 ```sh
