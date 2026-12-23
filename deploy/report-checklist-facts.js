@@ -66,8 +66,8 @@ ctx => {
   const services = [
     {id:'lelloauth',name:'LelloAuth',job:'lelloauth',instance:'lelloauth:8080'},
     {id:'dns',name:'Knot Resolver',job:'knot-resolver',instance:'knot-resolver:8453'},
-    {id:'pezzottify',name:'Pezzottify',job:'pezzottify-server',instance:'192.168.1.34:9091',node:'boxo'},
-    {id:'pezzottflix',name:'Pezzottflix',job:'pezzottflix',instance:'192.168.1.34:9092',node:'boxo'},
+    {id:'pezzottify',name:'Pezzottify',job:'pezzottify-server',instance:'192.168.1.45:9091',node:'penso1'},
+    {id:'pezzottflix',name:'Pezzottflix',job:'pezzottflix',instance:'192.168.1.45:9092',node:'penso1'},
     {id:'simple-ai',name:'SimpleAI',job:'simple-ai',instance:'simple-ai:8080'},
     {id:'lellostore',name:'LelloStore',http:'lellostore'},
     {id:'crumbles',name:'Crumbles',http:'crumbles'}
