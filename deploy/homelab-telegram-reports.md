@@ -1,7 +1,7 @@
 # Infrastructure checklist reports
 
 [Definitions](homelab-telegram-reports.json) run at **09:00, 14:00 and 19:00
-Europe/Rome**, including daylight-saving changes. Captured versions are **14, 13, 13**.
+Europe/Rome**, including daylight-saving changes. Captured versions are **15, 14, 14**.
 
 The checklist contains Homelab, VPS-EU, VPS-US, LelloAuth, Knot Resolver,
 Pezzottify, Pezzottflix, SimpleAI, LelloStore and Crumbles.
@@ -190,3 +190,18 @@ python3 deploy/update-report-checks.py --backup /private/report-checks-applied -
 Versions 14, 13, 13 remove the Simple Agents checklist item and its
 `simple_agents_*` signal queries. The checklist now has 10 items. Only the
 `signals` and `facts` steps changed.
+
+## Pezzottify and Pezzottflix on penso1 — 2026-12-23
+
+Versions 15, 14, 14 check both services on penso1 (`192.168.1.45:9091/9092`,
+idle-manager node `penso1`), where they run since 2026-12-03/04. The checklist
+still looked for them on Boxo: with Boxo asleep they were skipped as sleeping, and
+with Boxo awake (CI moved there on 2026-12-20) they were missing, so reports warned
+"Service reachability data is missing or stale".
+
+Settled awake time now also excludes the five minutes before a state change.
+penso1 drops off the network about a minute before idle-manager reports it
+suspending, so each sleep cost one failed scrape and kept Pezzottify's 24-hour
+availability just under 99%. Measured on 2026-12-23 with Prometheus 2.48 (negative
+offsets are supported): 98.94% before, 100% after, for both services.
+Only the `availability` and `facts` steps changed.
