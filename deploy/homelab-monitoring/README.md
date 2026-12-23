@@ -71,8 +71,9 @@ with `--metric farlab_sct_mirror_last_ok` and
 The publisher preserves existing live overrides on redeployment; update binding
 parameters explicitly to apply changed defaults.
 
-`ServiceDown` ignores targets on Boxo (`192.168.1.34`) and penso1 (`192.168.1.45`,
-added 2026-12-03) while idle-manager reports that node off, waking, suspending or
+`ServiceDown` ignores targets on Boxo (`192.168.1.34`), penso1 (`192.168.1.45`, added
+2026-12-03) and penso2 (`192.168.1.54`, added 2026-12-22, powers off when idle) while
+idle-manager reports that node off, waking, suspending or
 suspended, and for five minutes after any of its state changes, so a five-minute
 idle suspend is not reported as its services being down. A failure while the node
 is settled awake still alerts, as does any target when the
