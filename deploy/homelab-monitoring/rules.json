@@ -1,7 +1,7 @@
 [
   {
     "name": "ServiceDown",
-    "query": "up == 0 unless on(instance) ((up{instance=~\"192\\\\.168\\\\.1\\\\.34:.*\"} and on() (idle_manager_node_state{node=\"boxo\"} != 2 != 3 != -1 or changes(idle_manager_node_state{node=\"boxo\"}[5m]) > 0)) or (up{instance=~\"192\\\\.168\\\\.1\\\\.45:.*\"} and on() (idle_manager_node_state{node=\"penso1\"} != 2 != 3 != -1 or changes(idle_manager_node_state{node=\"penso1\"}[5m]) > 0)) or (up{instance=~\"192\\\\.168\\\\.1\\\\.54:.*\"} and on() (idle_manager_node_state{node=\"penso2\"} != 2 != 3 != -1 or changes(idle_manager_node_state{node=\"penso2\"}[5m]) > 0)))",
+    "query": "up == 0 unless on(instance) ((up{instance=~\"192\\\\.168\\\\.1\\\\.34:.*\"} and on() max_over_time((idle_manager_node_state{node=\"boxo\"} != 2 != 3 != -1)[5m:30s])) or (up{instance=~\"192\\\\.168\\\\.1\\\\.45:.*\"} and on() max_over_time((idle_manager_node_state{node=\"penso1\"} != 2 != 3 != -1)[5m:30s])) or (up{instance=~\"192\\\\.168\\\\.1\\\\.54:.*\"} and on() max_over_time((idle_manager_node_state{node=\"penso2\"} != 2 != 3 != -1)[5m:30s])) or (up{instance=~\"192\\\\.168\\\\.1\\\\.92:.*\"} and on() max_over_time((idle_manager_node_state{node=\"gpu-server-rtx\"} != 2 != 3 != -1)[5m:30s])) or (up{instance=~\"192\\\\.168\\\\.1\\\\.102:.*\"} and on() max_over_time((idle_manager_node_state{node=\"strix-halo-01\"} != 2 != 3 != -1)[5m:30s])) or (up{instance=~\"192\\\\.168\\\\.1\\\\.103:.*\"} and on() max_over_time((idle_manager_node_state{node=\"strix-halo-02\"} != 2 != 3 != -1)[5m:30s])) or (up{instance=~\"192\\\\.168\\\\.1\\\\.21:.*\"} and on() max_over_time((idle_manager_node_state{node=\"workstation\"} != 2 != 3 != -1)[5m:30s])))",
     "forMs": 300000,
     "intervalMs": 30000,
     "labels": {
@@ -323,7 +323,7 @@
   },
   {
     "name": "DiskSpaceLow",
-    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 20",
+    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 20 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}[7d])) * 100 < 20 and on(instance, job) up == 0)",
     "forMs": 300000,
     "intervalMs": 60000,
     "labels": {
@@ -337,7 +337,7 @@
   },
   {
     "name": "DiskSpaceCritical",
-    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 10",
+    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 10 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}[7d])) * 100 < 10 and on(instance, job) up == 0)",
     "forMs": 120000,
     "intervalMs": 60000,
     "labels": {
@@ -351,7 +351,7 @@
   },
   {
     "name": "DiskSpaceExhausted",
-    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 5",
+    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 5 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}[7d])) * 100 < 5 and on(instance, job) up == 0)",
     "forMs": 60000,
     "intervalMs": 60000,
     "labels": {
