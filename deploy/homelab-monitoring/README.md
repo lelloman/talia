@@ -219,6 +219,23 @@ python3 deploy/homelab-monitoring/update-binding-params.py --rule UnexpectedSSHL
 python3 deploy/homelab-monitoring/update-binding-params.py --rule UnexpectedSSHLogin --backup /private/binding-applied --apply
 ```
 
+To publish a rule added to `rules.json` on an installation that is already live,
+use the guarded helper rather than `deploy.py` (which re-saves every policy and
+turns delivery off unless given `--enable-delivery`). It creates only the named
+rules' collector, result variable and both bindings, on the live policies, and
+refuses a rule any part of which already exists:
+
+```sh
+python3 deploy/homelab-monitoring/add-rule.py --rule PezzottifyBackupStale --backup /private/add-preview
+python3 deploy/homelab-monitoring/add-rule.py --rule PezzottifyBackupStale --backup /private/add-applied --apply
+```
+
+The five Pezzottify and Pezzottflix backup rules (`PezzottifyBackupStale`,
+`PezzottifyCatalogBackupStale`, `PezzottifyMediaBackupStale`,
+`PezzottflixBackupStale`, `PezzottflixMediaBackupStale`) were in `rules.json` but
+never published; they went live this way on 2026-12-24. Offline check:
+`python3 deploy/homelab-monitoring/test-add-rule.py`.
+
 Checks: `node deploy/homelab-monitoring/test-ssh-login-fyi.mjs` and
 `python3 deploy/homelab-monitoring/test-deploy.py` (offline; the latter also pins
 the warning, critical and availability policy documents to their previous shape).
