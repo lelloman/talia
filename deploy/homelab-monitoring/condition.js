@@ -19,6 +19,7 @@
  const format=(text,item)=>text.replace(/{{\s*\$labels\.(\w+)\s*}}/g,(_,key)=>item.labels[key]||'')
   .replace(/{{\s*printf\s+"%\.1f"\s+\$value\s*}}/g,item.value.toFixed(1))
   .replace(/{{\s*\$value\s*\|\s*humanize\s*}}/g,String(item.value))
+  .replace(/{{\s*\$value\s*\|\s*humanizePercentage\s*}}/g,(item.value*100).toFixed(1)+'%')
   .replace(/{{\s*\$value\s*}}/g,String(item.value));
  let message=p.name+': recovered';
  if(firing.length)message=p.name+' ('+firing.length+' affected)\n'+firing.map(item=>
