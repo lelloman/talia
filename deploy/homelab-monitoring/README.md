@@ -86,7 +86,8 @@ that dies unexpectedly is also reported as off by idle-manager, so it does not a
 The `DiskSpace*` rules keep using a host's last measurement, up to seven days old, while
 its exporter is unreachable. Otherwise each power-off would send a recovery and each
 wake a new alert for the same full disk. Once the exporter answers, only current
-values count.
+values count. The workstation (`host="workstation"`) is excluded from all three rules since
+2026-12-25.
 
 Apply query-only changes from `rules.json` with
 `update-queries.py`; it touches only collectors whose query differs:

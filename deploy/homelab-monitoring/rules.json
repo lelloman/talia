@@ -323,7 +323,7 @@
   },
   {
     "name": "DiskSpaceLow",
-    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 20 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}[7d])) * 100 < 20 and on(instance, job) up == 0)",
+    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}) * 100 < 20 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}[7d])) * 100 < 20 and on(instance, job) up == 0)",
     "forMs": 300000,
     "intervalMs": 60000,
     "labels": {
@@ -337,7 +337,7 @@
   },
   {
     "name": "DiskSpaceCritical",
-    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 10 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}[7d])) * 100 < 10 and on(instance, job) up == 0)",
+    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}) * 100 < 10 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}[7d])) * 100 < 10 and on(instance, job) up == 0)",
     "forMs": 120000,
     "intervalMs": 60000,
     "labels": {
@@ -351,7 +351,7 @@
   },
   {
     "name": "DiskSpaceExhausted",
-    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}) * 100 < 5 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\"}[7d])) * 100 < 5 and on(instance, job) up == 0)",
+    "query": "(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}) * 100 < 5 or ((last_over_time(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}[7d]) / last_over_time(node_filesystem_size_bytes{fstype!~\"tmpfs|overlay\",host!=\"workstation\"}[7d])) * 100 < 5 and on(instance, job) up == 0)",
     "forMs": 60000,
     "intervalMs": 60000,
     "labels": {
