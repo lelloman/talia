@@ -894,5 +894,19 @@
       "summary": "SimpleAI accounts have no recent backup",
       "description": "The simple-ai-backup container on homelab archives SimpleAI's accounts.db (users, API keys, runners) every 17 hours and uploads it to ScT on farlab when it changes; while farlab's NAS sleeps a run waits for ScT's nightly wake window (02:00 UTC). No confirmed backup for over 30 hours unless the run is waiting for that window, for over 48 hours in any case, or no metric. Check docker logs simple-ai-backup and the farlab ScT alerts."
     }
+  },
+  {
+    "name": "SancerchinoJobFailing",
+    "query": "last_over_time(sancerchino_job_failures_in_a_row[12h]) >= 3",
+    "forMs": 600000,
+    "intervalMs": 60000,
+    "labels": {
+      "category": "jobs",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "San Cerchino's job {{ $labels.job_type }} keeps failing",
+      "description": "{{ $labels.job_type }} failed {{ $value }} times since it last succeeded (penso1). Its page on sancerchino.homelab shows the error; also docker logs sancerchino-app. The last value counts for 12 hours, so that penso1 going to sleep does not look like a recovery."
+    }
   }
 ]
