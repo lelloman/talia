@@ -602,6 +602,34 @@
     }
   },
   {
+    "name": "FarlabSctScanFindings",
+    "query": "farlab_sct_scan_findings > 0",
+    "forMs": 60000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "ScT holds damaged objects in {{ $labels.root }}",
+      "description": "{{ $value }} stored objects of {{ $labels.root }} are {{ $labels.kind }}. sct-scan.timer on farlab checks 1% of every root daily and reads each open finding again before reporting it, so this is not a slow NAS. farlab keeps a single copy: versions using these objects may not restore in full. The scan covers only a share of the root, so more may be damaged: check the NAS disk, then scan a larger percentage from ScT's web UI (100% of the largest root takes about two days and holds its uploads). Objects: journalctl -u sct-scan.service on farlab (farlab README §5)."
+    }
+  },
+  {
+    "name": "FarlabSctScanStale",
+    "query": "(time() - farlab_sct_scan_last_success_timestamp_seconds > 259200) or (time() - farlab_sct_scan_findings_timestamp_seconds > 259200) or absent_over_time(farlab_sct_scan_findings_timestamp_seconds[3d]) or absent_over_time(farlab_sct_scan_last_success_timestamp_seconds[3d])",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "No ScT integrity scan for 3 days {{ $labels.root }}",
+      "description": "sct-scan.timer on farlab checks 1% of every ScT root daily at 07:00. The root named above has had no completed scan for 3 days; with no name, findings are no longer counted or a metric is missing. A scan that failed for good also keeps its root closed to uploads until it is resumed. Check journalctl -u sct-scan.service on farlab, /var/lib/farlab-probes/sct-scan.prom and the root's maintenance jobs in ScT's web UI (farlab README §5)."
+    }
+  },
+  {
     "name": "FarlabNasOnTooLong",
     "query": "(max(farlab_nas_reachable) == 1) and on() (min_over_time(max(farlab_nas_reachable)[2h:1m]) == 1)",
     "forMs": 60000,
