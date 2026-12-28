@@ -854,6 +854,20 @@
     }
   },
   {
+    "name": "UgoBackupStale",
+    "query": "(time() - max(last_over_time(ugo_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])) > 172800) or absent_over_time(ugo_backup_last_success_timestamp_seconds{destination=\"sct\"}[3d])",
+    "forMs": 1800000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "backup",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "Ugo has no recent backup",
+      "description": "Ugo on penso1 uploads its databases to ScT on farlab by itself every 17 hours, waiting for ScT's wake window (02:00-03:00 UTC) when the NAS is asleep. penso1-ugo-backup-probe.timer publishes the time of the last one from /health/backup. penso1 sleeps when idle, so the metric is read with last_over_time. No backup for over 48 hours, or no metric for 3 days. Check Ugo's log (docker logs ugo) and journalctl -u penso1-ugo-backup-probe on penso1, and the farlab ScT alerts."
+    }
+  },
+  {
     "name": "BackupFailing",
     "query": "max by (archive) (label_replace(last_over_time({__name__=~\".+_backup_last_failure_timestamp_seconds\",destination=\"sct\"}[3d]), \"archive\", \"$1\", \"__name__\", \"(.+)_backup_last_failure_timestamp_seconds\")) > 0",
     "forMs": 7200000,
