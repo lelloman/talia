@@ -1,6 +1,6 @@
 services:
   git-probe-trigger:
-    image: python:3.12-slim-bookworm
+    image: python:3.15-slim-bookworm
     container_name: talia-git-probe-trigger
     user: "1000:1000"
     command: ["python3", "-B", "/app/trigger.py", "--requests", "/requests", "--result", "/results/git-workspaces.prom.json"]

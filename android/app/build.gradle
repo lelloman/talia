@@ -107,7 +107,7 @@ dependencies {
     implementation "com.github.lelloman.paravoid-android:paravoid-runtime:${paravoidVersion}"
     implementation 'com.lelloman:lellodesign-compose:0.8.0'
     implementation project(':dashboard-compose')
-    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.activity:activity-compose:1.13.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1'
     implementation 'androidx.compose.material:material-icons-core'
