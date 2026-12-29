@@ -170,6 +170,13 @@ environment was missing. Pezzottify starts every job's execution series at zero
 on registration, so the first failure after a restart is a visible increase.
 Publishing it adds one condition and one input guard.
 
+Since 2026-12-29 the rule also counts `queue_timeout`: runs that gave up waiting for
+a job slot and never started. Six of the seven nightly runs from 12 to 18 December
+ended that way without an alert. The description now points to the run's error first,
+because contention inside Pezzottify fails the job without involving Simple-AI. Apply
+it to the live rule with `update-queries.py` (query) and
+`update-binding-params.py --rule TrackEmbeddingSyncFailed` (description).
+
 ## Notification noise reduction (2026-11-19)
 
 A homelab reboot at 05:00 sent 41 "monitoring input recovered" messages for input
