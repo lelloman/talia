@@ -519,7 +519,7 @@
   },
   {
     "name": "TrackEmbeddingSyncFailed",
-    "query": "increase(pezzottify_background_job_executions_total{job_id=\"track_embedding_sync\",status=~\"failed|panic|timeout\"}[26h]) > 0",
+    "query": "increase(pezzottify_background_job_executions_total{job_id=\"track_embedding_sync\",status=~\"failed|panic|timeout|queue_timeout\"}[26h]) > 0",
     "forMs": 0,
     "intervalMs": 300000,
     "labels": {
@@ -528,7 +528,7 @@
     },
     "annotations": {
       "summary": "Pezzottify track embedding sync failing",
-      "description": "Track embedding sync failed {{ $value }} time(s) in the last 26h (errors and no embeddings stored). Check the Simple-AI audio runners (scripts/setup-audio.sh) and the job audit log."
+      "description": "Track embedding sync failed {{ $value }} time(s) in the last 26h. Read the run's error in Pezzottify's job history first: 'Queue timeout' or 'database executor queue timed out' is contention inside Pezzottify; 'stored no embeddings' points to the Simple-AI audio runners (scripts/setup-audio.sh)."
     }
   },
   {
