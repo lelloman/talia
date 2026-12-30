@@ -950,5 +950,19 @@
       "summary": "San Cerchino's job {{ $labels.job_type }} keeps failing",
       "description": "{{ $labels.job_type }} failed {{ $value }} times since it last succeeded (penso1). Its page on sancerchino.homelab shows the error; also docker logs sancerchino-app. The last value counts for 12 hours, so that penso1 going to sleep does not look like a recovery."
     }
+  },
+  {
+    "name": "SancerchinoSourceStale",
+    "query": "((time() - last_over_time(sancerchino_source_held_to_timestamp_seconds[2d])) > last_over_time(sancerchino_source_late_after_seconds[2d])) and on(job_type) last_over_time(sancerchino_job_failures_in_a_row[12h])",
+    "forMs": 3600000,
+    "intervalMs": 300000,
+    "labels": {
+      "category": "jobs",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "San Cerchino gets nothing new from {{ $labels.source }}",
+      "description": "The data of {{ $labels.source }} is {{ $value }} seconds old, more than it ever should be, though its job {{ $labels.job_type }} may be succeeding (penso1). The limits and what each source is counted from are in sancerchino docs/deploy.md, Alerts. Sources of jobs that are off are left out. The last values count while penso1 sleeps."
+    }
   }
 ]
